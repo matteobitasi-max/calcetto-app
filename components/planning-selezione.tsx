@@ -151,7 +151,7 @@ export function PannelloSelezione({ campi, giorno, apre, appSpente }: { campi: C
   )
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 max-h-[75vh] overflow-y-auto rounded-t-3xl border-t border-stone-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 lg:sticky lg:top-32 lg:z-0 lg:max-h-[calc(100vh-9rem)] lg:rounded-2xl lg:border lg:shadow-sm">
+    <div className="fixed inset-x-0 bottom-0 z-50 max-h-[75vh] overflow-y-auto rounded-t-3xl border-t border-stone-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 lg:sticky lg:top-32 lg:z-0 lg:max-h-[calc(100vh-9rem)] lg:rounded-2xl lg:border lg:shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">Selezione</p>

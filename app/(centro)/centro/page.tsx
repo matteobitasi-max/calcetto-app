@@ -3,6 +3,8 @@ import { Suspense } from 'react'
 import { addDays, isoToRomeLocal } from '@/lib/dates'
 import { rispondiRichiesta, togliBlocco } from '@/app/centro-actions'
 import { ColonnaSlot, PannelloSelezione } from '@/components/planning-selezione'
+import { Agenda } from '@/components/agenda-centro'
+import { ScorriGiorni } from '@/components/scorri-giorni'
 import { SubmitButton } from '@/components/submit-button'
 import { blocchiTra, campiAttivi, giornoISO, oreAperte, orarioDel, richiesteInAttesa, hhmm, minuti, oggiRoma, prenotazioniTra, requireCentro, type CampoCentro, type Prenotazione } from '@/lib/centro'
 import { Loading } from '@/components/ui'
@@ -22,7 +24,7 @@ type Vista = 'giorno' | 'settimana' | 'mese'
 const euro = (n: number) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0 }).format(n)
 
 async function Planning({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [{ giorno: g, saltate, vista: v, collegata }, centro] = await Promise.all([searchParams, requireCentro()])
+  const [{ giorno: g, saltate, vista: v, collegata, griglia }, centro] = await Promise.all([searchParams, requireCentro()])
   const oggi = oggiRoma()
   const giorno = typeof g === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g) ? g : oggi
   const vista: Vista = v === 'settimana' || v === 'mese' ? v : 'giorno'
@@ -75,13 +77,13 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
     <div className="space-y-4">
       {/* la vista (giorno, settimana, mese) e il periodo: indietro, avanti, oggi, una data a scelta */}
       <div className="flex flex-wrap items-center gap-2">
-        <nav className="flex rounded-xl border border-stone-300 bg-white p-0.5 text-sm font-semibold dark:border-zinc-700 dark:bg-zinc-900">
+        <nav className={`${vista === 'giorno' ? 'hidden lg:flex' : 'flex'} w-full rounded-xl border border-stone-300 bg-white p-0.5 text-sm font-semibold dark:border-zinc-700 dark:bg-zinc-900 sm:w-auto`}>
           {(['giorno', 'settimana', 'mese'] as const).map((x) => (
             <Link
               key={x}
               href={link({ vista: x })}
               aria-current={x === vista ? 'page' : undefined}
-              className={`rounded-lg px-3 py-1 capitalize ${x === vista ? 'bg-stone-900 text-white dark:bg-white dark:text-zinc-900' : 'text-stone-600 hover:bg-stone-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}
+              className={`flex-1 rounded-lg px-3 py-1 text-center capitalize sm:flex-none ${x === vista ? 'bg-stone-900 text-white dark:bg-white dark:text-zinc-900' : 'text-stone-600 hover:bg-stone-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}
             >
               {x}
             </Link>
@@ -99,17 +101,24 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
             Oggi
           </Link>
         )}
-        <form action="/centro" className="flex items-center gap-1">
+        <form action="/centro" className="hidden items-center gap-1 lg:flex">
           {vista !== 'giorno' && <input type="hidden" name="vista" value={vista} />}
           <input type="date" name="giorno" defaultValue={giorno} className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
           <button type="submit" className="rounded-lg px-2 py-1 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
             Vai
           </button>
         </form>
-        <Link href={`/centro/prenota?giorno=${giorno}`} className="ml-auto rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white shadow hover:bg-orange-600">
+        <Link href={`/centro/prenota?giorno=${giorno}`} className="ml-auto hidden rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white shadow hover:bg-orange-600 lg:inline-block">
           + Prenota
         </Link>
       </div>
+      {/* telefono: "+ Prenota" sempre a portata di pollice, sopra il menu in basso */}
+      <Link
+        href={`/centro/prenota?giorno=${giorno}`}
+        className="fixed bottom-[calc(5.5rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] right-4 z-30 rounded-full bg-orange-500 px-5 py-3.5 text-base font-bold text-white shadow-xl lg:hidden"
+      >
+        + Prenota
+      </Link>
 
       {collegata === 'collegata' && (
         <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
@@ -197,7 +206,24 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
       ) : vista === 'mese' ? (
         <Mese primo={primo} giorni={giorniMese} oggi={oggi} prenotazioni={prenotazioni} capienza={(d) => oreAperte(centro, d) * campi.length} chiuso={(d) => orarioDel(centro, d)} link={(d) => link({ giorno: d, vista: 'giorno' })} />
       ) : (
-        <div className="gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <>
+        {/* telefono: la lista del giorno (scorri a destra e sinistra per cambiare giorno); il planning con "Planning" */}
+        {griglia !== '1' && (
+          <div className="space-y-2 lg:hidden">
+            <ScorriGiorni prima={link({ giorno: sposta(-1) })} dopo={link({ giorno: sposta(1) })}>
+              <Agenda prenotazioni={prenotazioni} campi={campi} centro={centro.nome} giorno={giorno} oggi={oggi} adesso={new Date().getTime()} />
+            </ScorriGiorni>
+            <Link href={`${link({})}&griglia=1`} className="block text-center text-sm font-semibold text-orange-700 dark:text-orange-400">
+              ▦ Planning del giorno
+            </Link>
+          </div>
+        )}
+        {griglia === '1' && (
+          <Link href={link({})} className="block text-sm font-semibold text-orange-700 lg:hidden dark:text-orange-400">
+            ☰ Torna alla lista
+          </Link>
+        )}
+        <div className={`${griglia === '1' ? '' : 'hidden'} gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start`}>
         <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex min-w-max">
             {/* colonna delle ore */}
@@ -261,6 +287,7 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
           appSpente={centro.prenotazioniApp === 'spente'}
         />
         </div>
+        </>
       )}
 
       {vista === 'mese' ? (

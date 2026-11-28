@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { UserButton } from '@clerk/nextjs'
 import { getMioCentro } from '@/lib/centro'
 import { scegliModo } from '@/app/centro-actions'
-import { MenuCentro } from '@/components/menu-centro'
+import { MenuCentro, MenuCentroBasso } from '@/components/menu-centro'
 import { NotificheToggle } from '@/components/notifiche-toggle'
 import { NotificheNativeListener } from '@/components/notifiche-native'
 
@@ -25,7 +25,7 @@ export default function CentroLayout({ children }: LayoutProps<'/'>) {
           </form>
           <UserButton />
         </div>
-        <div className="mx-auto max-w-6xl px-4 pb-2 lg:px-6">
+        <div className="mx-auto max-w-6xl px-4 pb-2 empty:hidden lg:px-6 max-lg:pb-0">
           <MenuCentro />
         </div>
       </header>
@@ -37,7 +37,10 @@ export default function CentroLayout({ children }: LayoutProps<'/'>) {
       <div className="mx-auto mt-3 w-full max-w-6xl px-4 empty:hidden lg:px-6">
         <NotificheToggle variant="banner" invito="Attiva le notifiche per sapere subito delle prenotazioni e richieste dall’app." />
       </div>
-      <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-[max(1rem,var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] lg:px-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-32 lg:px-6 lg:pb-[max(1rem,var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))]">{children}</main>
+      <Suspense>
+        <MenuCentroBasso />
+      </Suspense>
     </div>
   )
 }
