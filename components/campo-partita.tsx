@@ -1,0 +1,121 @@
+'use client'
+
+import { useEffect, useState, useTransition } from 'react'
+import { useT } from './lingua'
+import { OpzioniCampi, tipoAdatto, type CentroLiberi, type Scelta } from './opzioni-campi'
+import { annullaCampoPartita, prenotaCampoPartita, segnaCampoPartita } from '@/app/actions'
+
+type CentroBase = Omit<CentroLiberi, 'perGruppo'>
+
+// Nella pagina della partita, per chi organizza: il campo. Stato (prenotato su The Cap, già prenotato fuori,
+// da prenotare) e, con il numero di chi ha risposto, il ⭐ campo consigliato all'ora della partita con gli altri
+// liberi (nello stesso centro e nei centri vicini). Prenota, cambia o annulla con un tocco.
+export function CampoPartita({
+  matchId,
+  giorno,
+  ora,
+  durata,
+  giocatori,
+  posto,
+  citta,
+  prenotato,
+}: {
+  matchId: string
+  giorno: string
+  ora: string
+  durata: number
+  giocatori: number
+  posto?: { placeId: string; lat: number; lon: number }
+  citta?: { lat: number; lon: number }
+  /** Il campo prenotato su The Cap: centro e chiave del campo (per sapere il tipo). */
+  prenotato?: { centroId?: string; campo?: string; stato: string } | null
+}) {
+  const t = useT()
+  const [aperto, setAperto] = useState(false)
+  const [centro, setCentro] = useState<CentroLiberi | null>(null)
+  const [vicini, setVicini] = useState<CentroLiberi[] | null>(null)
+  const [errore, setErrore] = useState<string | null>(null)
+  const [inCorso, avvia] = useTransition()
+
+  useEffect(() => {
+    if (!aperto) return
+    const ctrl = new AbortController()
+    const durataS = String(durata)
+    ;(async () => {
+      const c = posto
+        ? ((await fetch(`/api/centri?${new URLSearchParams({ posto: posto.placeId })}`, { signal: ctrl.signal }).then((r) => r.json())) as { centro: CentroBase | null }).centro
+        : null
+      const lib = c
+        ? ((await fetch(`/api/centri/liberi?${new URLSearchParams({ centro: c.id, giorno, durata: durataS })}`, { signal: ctrl.signal }).then((r) => r.json())) as { perGruppo?: Record<string, string[]> })
+            .perGruppo ?? {}
+        : {}
+      const punto = posto ?? citta
+      const v = punto
+        ? ((await fetch(`/api/centri/vicini?${new URLSearchParams({ lat: String(punto.lat), lon: String(punto.lon), giorno, durata: durataS, escludi: c?.id ?? '-' })}`, { signal: ctrl.signal }).then((r) =>
+            r.json(),
+          )) as { centri?: CentroLiberi[] })
+        : { centri: [] }
+      setCentro(c ? { ...c, perGruppo: lib } : null)
+      setVicini(v.centri ?? [])
+    })().catch(() => {})
+    return () => ctrl.abort()
+  }, [aperto, posto, citta, giorno, durata])
+
+  const scegli = (s: Scelta) =>
+    avvia(async () => {
+      setErrore(null)
+      const e = await prenotaCampoPartita(matchId, s.centro.id, s.gruppo.chiave)
+      if (e) setErrore(e)
+      else setAperto(false)
+    })
+
+  const haCampo = prenotato && ['confermata', 'richiesta'].includes(prenotato.stato)
+  const consiglio = centro ? tipoAdatto(centro.gruppi, giocatori) : null
+
+  return (
+    <div className="space-y-2 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold">🏟️ {t('Il campo')}</p>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => setAperto((x) => !x)} className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">
+            {haCampo ? t('Cambia campo') : t('Prenota il campo')}
+          </button>
+          {haCampo && (
+            <button
+              type="button"
+              disabled={inCorso}
+              onClick={() => {
+                if (confirm(t('Annullare il campo prenotato? Il centro viene avvisato.'))) avvia(() => annullaCampoPartita(matchId))
+              }}
+              className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-300"
+            >
+              {t('Annulla campo')}
+            </button>
+          )}
+          {!haCampo && (
+            <button type="button" disabled={inCorso} onClick={() => avvia(() => segnaCampoPartita(matchId, 'prenotato'))} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold dark:border-zinc-700">
+              ✅ {t('Ho già il campo')}
+            </button>
+          )}
+        </div>
+      </div>
+      {aperto && (
+        <div className="space-y-2 rounded-lg bg-orange-50 p-2 dark:bg-orange-950/30">
+          <p className="text-xs text-zinc-600 dark:text-zinc-300">
+            {t('Siete {n} in lista: alle {ora} sono liberi questi campi.', { n: giocatori, ora })}
+            {consiglio && haCampo && ` ${t('Per {n} giocatori va bene il campo a {tipo}.', { n: giocatori, tipo: consiglio })}`}
+          </p>
+          {vicini === null ? (
+            <p className="text-xs text-zinc-500">{t('Cerco gli orari liberi…')}</p>
+          ) : !centro && vicini.length === 0 ? (
+            <p className="text-xs text-zinc-500">{t('Nessun centro su The Cap qui vicino: prenota direttamente al campo.')}</p>
+          ) : (
+            <OpzioniCampi centro={centro} vicini={vicini} ora={ora} durata={durata} giocatori={giocatori || null} scelta={null} onScegli={scegli} soloAllOra />
+          )}
+          {inCorso && <p className="text-xs text-zinc-500">{t('Prenoto…')}</p>}
+          {errore && <p className="text-xs font-semibold text-red-700 dark:text-red-400">{errore}</p>}
+        </div>
+      )}
+    </div>
+  )
+}

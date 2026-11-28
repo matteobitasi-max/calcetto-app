@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation'
 import { sanity } from '@/lib/sanity'
 import { leggiCampo } from '@/lib/campo'
 import { periodoInCorso } from '@/lib/stagioni'
+import { cambiaPreferito } from '@/lib/preferiti'
 import { statoClub } from '@/lib/club-stato'
 import { collegaPrenotazione, liberaPerPartita, prenotaPerPartita, prenotazioneRegistrata, spostaPrenotazione, verificaPrenotazione } from '@/lib/centro-app'
 import { BADGE, CATEGORIE_NOTIFICHE, COOKIE_LEGA, eta, leggiRuolo, normalizzaTelefono, PIEDI, RUOLI, SKILLS, displayName, requirePlayer, getUtente, getMemberships, isTitolare, membroDi, soloGiocatore, requireAdmin, requireForDoc, requireIn, type Player, type Skill } from '@/lib/player'
@@ -385,7 +386,7 @@ export async function salvaPartita(matchId: string | null, _prev: FormState, for
   // che ci sia un campo libero, così la partita non nasce senza campo.
   const durataCampo = Math.ceil(durata / 30) * 30
   const prenota =
-    !matchId && formData.get('prenotaCentro') === 'on' && campo && str(formData, 'centroId') && str(formData, 'gruppoCentro')
+    !matchId && str(formData, 'campoStato') === 'app' && campo && str(formData, 'centroId') && str(formData, 'gruppoCentro')
       ? { centroId: str(formData, 'centroId'), gruppo: str(formData, 'gruppoCentro'), inizio: data, durata: durataCampo }
       : null
   // il centro gli ha già registrato il campo (con la sua email) a quell'ora: si collega quella, niente doppioni
@@ -437,6 +438,9 @@ export async function salvaPartita(matchId: string | null, _prev: FormState, for
       ...(quota != null && { quota }),
       ...(note && { note }),
       ...(campo && { campo }),
+      // il campo: già prenotato fuori dall'app, o da prenotare (promemoria alla chiusura delle convocazioni)
+      ...(str(formData, 'campoStato') === 'prenotato' && { campoPrenotato: true }),
+      ...(str(formData, 'campoStato') === 'dopo' && { campoDaPrenotare: true }),
       stato: 'aperta',
       convocazioni: [],
     })
@@ -1353,6 +1357,75 @@ export async function aggiornaClub(legaId: string | null): Promise<FormState> {
     await sanity.patch(legaId).set({ club: true, tipo: 'squadra', clubDi: utente.id }).commit()
   }
   revalidatePath('/', 'layout')
+}
+
+// ---------- Il campo della partita (dalla pagina della partita) ----------
+
+// Prenota (o cambia) il campo della partita in un centro su The Cap, all'orario della partita: per esempio a
+// convocazioni chiuse, passando al campo adatto a quanti siete. Il campo di prima, se c'era, si libera.
+export async function prenotaCampoPartita(matchId: string, centroId: string, gruppo: string): Promise<string | null> {
+  const admin = await requireForDoc(matchId, 'organizzatore')
+  const match = await getMatch(matchId)
+  if (!match || match.stato === 'annullata' || match.stato === 'giocata') return tr('La partita è già giocata o annullata.')
+  if (!/^[\w-]{1,80}$/.test(centroId) || !/^\d{1,2}-[01]$/.test(gruppo)) return tr('Scelta non valida.')
+  const durata = Math.ceil((match.durataMinuti ?? 60) / 30) * 30
+  const richiesta = { centroId, gruppo, inizio: match.data, durata }
+  const verificata = await verificaPrenotazione(richiesta)
+  if ('errore' in verificata) return verificata.errore
+  // il campo di prima torna libero (il centro viene avvisato), poi si prenota il nuovo
+  if (match.prenotazione && ['confermata', 'richiesta'].includes(match.prenotazione.stato)) await liberaPerPartita(matchId)
+  const fatta = await prenotaPerPartita(verificata.centro, {
+    ...richiesta,
+    matchId,
+    legaId: admin.lega._id,
+    legaNome: admin.lega.nome,
+    organizzatoreId: admin._id,
+    organizzatore: displayName(admin),
+    telefono: admin.telefono,
+  })
+  if (!fatta) return tr('Il campo non è più libero: scegline un altro.')
+  const altroCentro = verificata.centro.posto && verificata.centro.posto.placeId !== match.campo?.placeId
+  await sanity
+    .patch(matchId)
+    .set({
+      prenotazione: { _type: 'reference', _ref: fatta.id, _weak: true },
+      ...(altroCentro && { luogo: verificata.centro.nome, campo: verificata.centro.posto }),
+    })
+    .unset(['campoDaPrenotare', 'campoPrenotato'])
+    .commit()
+  revalidatePath(`/partite/${matchId}`)
+  return null
+}
+
+// Annulla il campo prenotato su The Cap (il centro viene avvisato) e torna "da prenotare".
+export async function annullaCampoPartita(matchId: string) {
+  await requireForDoc(matchId, 'organizzatore')
+  await liberaPerPartita(matchId)
+  await sanity.patch(matchId).set({ campoDaPrenotare: true }).unset(['prenotazione', 'campoPrenotato']).commit()
+  revalidatePath(`/partite/${matchId}`)
+}
+
+// Campo prenotato fuori dall'app (per telefono o di persona) o ancora da prenotare.
+export async function segnaCampoPartita(matchId: string, stato: 'prenotato' | 'dopo') {
+  await requireForDoc(matchId, 'organizzatore')
+  await sanity
+    .patch(matchId)
+    .set(stato === 'prenotato' ? { campoPrenotato: true } : { campoDaPrenotare: true })
+    .unset([stato === 'prenotato' ? 'campoDaPrenotare' : 'campoPrenotato'])
+    .commit()
+  revalidatePath(`/partite/${matchId}`)
+}
+
+// ---------- I miei centri (preferiti) ----------
+
+export async function cambiaCentroPreferito(luogo: string, campo: string | null) {
+  const utente = await getUtente()
+  if (!utente) throw new Error('Accesso richiesto')
+  const nome = luogo.trim().slice(0, 120)
+  if (!nome) return false
+  const posto = leggiCampo(campo)
+  const ora = await cambiaPreferito(utente.id, { luogo: nome, ...(posto && { campo: posto }) })
+  return ora
 }
 
 // ---------- Stagioni ----------

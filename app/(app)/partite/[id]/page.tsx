@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { linkMappa } from '@/lib/campo'
 import { PassaALega } from '@/components/passa-a-lega'
+import { CampoPartita } from '@/components/campo-partita'
 import { Suspense } from 'react'
 import { canEnterResults, displayName, getCurrentPlayer, getUtente, membroDi, mioInCima, type Membro, type Player } from '@/lib/player'
 import { indisponibileIl } from '@/lib/roster'
@@ -124,6 +125,25 @@ async function MatchDetail({ params }: { params: Promise<{ id: string }> }) {
                 : `❌ ${t('Il centro non ha confermato il campo')}`}
             {match.prenotazione.centro && ` · ${match.prenotazione.centro}`}
           </p>
+        )}
+        {!match.prenotazione && match.campoPrenotato && (
+          <p className="inline-block rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">✅ {t('Campo prenotato')}</p>
+        )}
+        {!match.prenotazione && match.campoDaPrenotare && (
+          <p className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">⏳ {t('Campo da prenotare')}</p>
+        )}
+        {/* chi organizza: prenota, cambia o annulla il campo (con il campo consigliato per quanti siete) */}
+        {player.isAdmin && !match.torneo && (match.stato === 'aperta' || match.stato === 'chiusa') && new Date(match.data) > new Date() && (
+          <CampoPartita
+            matchId={match._id}
+            giorno={isoToRomeLocal(match.data).slice(0, 10)}
+            ora={isoToRomeLocal(match.data).slice(11, 16)}
+            durata={match.durataMinuti ?? 60}
+            giocatori={presenti(match).length}
+            posto={match.campo ? { placeId: match.campo.placeId, lat: match.campo.lat, lon: match.campo.lon } : undefined}
+            citta={player.lega.citta ? { lat: player.lega.citta.lat, lon: player.lega.citta.lon } : undefined}
+            prenotato={match.prenotazione ? { centroId: match.prenotazione.centroId, campo: match.prenotazione.campo, stato: match.prenotazione.stato } : null}
+          />
         )}
 
         {match.note && <p className="whitespace-pre-line text-sm">{match.note}</p>}

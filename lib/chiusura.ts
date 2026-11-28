@@ -4,6 +4,9 @@ import { assegnaPosti, getMatch, presenti, type Match, type Risposta } from './m
 import { formatoDaIscritti } from './limiti'
 import { inviaAGiocatori } from './push'
 import type { T } from './i18n'
+import { isoToRomeLocal } from './dates'
+import { centroDaPosto, orariLiberi } from './centro-app'
+import { gruppi } from './centro'
 
 // Quanto dopo l'orario di chiusura le convocazioni si chiudono ancora da sole (con l'avviso a chi è in lista):
 // le partite rimaste aperte da tempo non mandano notifiche vecchie.
@@ -60,10 +63,51 @@ export async function chiudiConvocazioni(matchId: string) {
         }),
         'convocazioni',
       ).catch(() => undefined)
+      await promemoriaCampo(match).catch(() => undefined)
     }
     return true
   }
   return false
+}
+
+// A convocazioni chiuse si sa quanti siete: a chi organizza, il promemoria per il campo. Se era "da prenotare",
+// di prenotarlo; se è prenotato su The Cap ma di un tipo diverso da quello adatto (e quello adatto è libero
+// all'ora della partita), che può cambiarlo. Dalla notifica si apre la partita con i campi liberi.
+async function promemoriaCampo(match: Match) {
+  if (match.torneo || match.tipo === 'allenamento') return
+  const n = presenti(match).length
+  const organizzatori = await sanity.fetch<string[]>(`*[_type == "player" && lega._ref == $l && isAdmin == true && attivo != false]._id`, { l: match.legaId })
+  if (!organizzatori.length) return
+  const ora = isoToRomeLocal(match.data).slice(11, 16)
+  if (match.campoDaPrenotare && !match.prenotazione) {
+    await inviaAGiocatori(organizzatori, (t) => ({
+      title: `🏟️ ${t('Siete {n}: prenota il campo', { n })}`,
+      body: t('Tocca per vedere i campi liberi alle {ora}, con quello consigliato per quanti siete.', { ora }),
+      url: `/partite/${match._id}`,
+      tag: `campo-${match._id}`,
+    }))
+    return
+  }
+  const p = match.prenotazione
+  if (!p || !['confermata', 'richiesta'].includes(p.stato) || !p.centroId || !match.campo?.placeId) return
+  const centro = await centroDaPosto(match.campo.placeId)
+  if (!centro) return
+  const attuale = centro.campi.find((c) => c._key === p.campo)
+  const tipi = [...new Set(gruppi(centro).map((g) => g.tipo))].sort((a, b) => a - b)
+  const adatto = tipi.find((x) => x >= Math.ceil(n / 2)) ?? tipi.at(-1)
+  if (!attuale || adatto == null || adatto === attuale.tipo) return
+  const giorno = isoToRomeLocal(match.data).slice(0, 10)
+  const durata = Math.ceil((match.durataMinuti ?? 60) / 30) * 30
+  const libero = (
+    await Promise.all(gruppi(centro).filter((g) => g.tipo === adatto).map((g) => orariLiberi(centro, g.chiave, giorno, durata)))
+  ).some((l) => l.includes(ora))
+  if (!libero) return
+  await inviaAGiocatori(organizzatori, (t) => ({
+    title: `🏟️ ${t('Siete {n}: alle {ora} è libero il campo a {tipo}', { n, ora, tipo: adatto })}`,
+    body: t('Ora avete il campo a {tipo}. Tocca per cambiarlo.', { tipo: attuale.tipo }),
+    url: `/partite/${match._id}`,
+    tag: `campo-${match._id}`,
+  }))
 }
 
 // Le convocazioni scadute da poco si chiudono da sole: si possono fare subito le formazioni.

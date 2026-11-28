@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { salvaSerie } from '@/app/actions'
-import { requireIn } from '@/lib/player'
+import { getUtente, requireIn } from '@/lib/player'
+import { mieiCentri } from '@/lib/preferiti'
 import { contaFutureConRisposte, descriviSerie, getSeries } from '@/lib/series'
 import { ActionForm } from '@/components/action-form'
 import { PostiInput } from '@/components/posti-input'
@@ -32,7 +33,8 @@ async function Form({ params }: { params: Promise<{ id: string }> }) {
   const [serie, conRisposte, t] = await Promise.all([getSeries(id), contaFutureConRisposte(id), getT()])
   if (!serie) notFound()
   await requireIn(serie.legaId, 'organizzatore')
-  const usati = await campiUsati(serie.legaId).catch(() => [])
+  const utente = await getUtente()
+  const [usati, preferiti] = await Promise.all([campiUsati(serie.legaId).catch(() => []), utente ? mieiCentri(utente.id).catch(() => []) : []])
 
   return (
     <ActionForm action={salvaSerie.bind(null, serie._id)} className="space-y-4">
@@ -53,7 +55,7 @@ async function Form({ params }: { params: Promise<{ id: string }> }) {
           <DatePicker name="fineData" defaultValue={serie.fineData} min={serie.primaData} placeholder={t('Nessuna fine')} />
         </Field>
         <Field label={t('Campo / luogo')} group>
-          <CampoInput defaultLuogo={serie.luogo} defaultCampo={serie.campo} usati={usati} ricerca={ricercaCampiAttiva()} />
+          <CampoInput defaultLuogo={serie.luogo} defaultCampo={serie.campo} usati={usati} preferiti={preferiti} ricerca={ricercaCampiAttiva()} />
         </Field>
         {serie.tipo === 'allenamento' ? (
           <Field label={t('Posti')}>

@@ -8,7 +8,8 @@ import { campiUsati, type Match } from '@/lib/matches'
 import { CampoInput } from '@/components/campo-input'
 import { PrenotaCentro } from '@/components/prenota-centro'
 import { ricercaCampiAttiva } from '@/lib/google-maps'
-import { getCurrentPlayer } from '@/lib/player'
+import { getCurrentPlayer, getUtente } from '@/lib/player'
+import { mieiCentri } from '@/lib/preferiti'
 import { MAX_ALLENAMENTO } from '@/lib/limiti'
 import { QuandoFields } from './quando-fields'
 import { getT } from '@/lib/lingua'
@@ -31,10 +32,14 @@ export async function MatchForm({
   allenamento?: boolean
   submitLabel: string
 }) {
-  const [t, me] = await Promise.all([getT(), getCurrentPlayer()])
+  const [t, me, utente] = await Promise.all([getT(), getCurrentPlayer(), getUtente()])
   // i campi già usati dalla lega in cui si crea (o della partita che si modifica)
   const legaDeiCampi = match?.legaId ?? legaId ?? me?.lega._id
-  const usati = legaDeiCampi ? await campiUsati(legaDeiCampi).catch(() => []) : []
+  const [usati, preferiti] = await Promise.all([
+    legaDeiCampi ? campiUsati(legaDeiCampi).catch(() => []) : [],
+    utente ? mieiCentri(utente.id).catch(() => []) : [],
+  ])
+  const citta = me?.lega.citta
   const giornoOk = giorno && /^\d{4}-\d{2}-\d{2}$/.test(giorno) ? giorno : undefined
   // Nuova partita: convocazioni da adesso (arrotondato ai 5 minuti) per 2 ore.
   const quando = match
@@ -56,10 +61,10 @@ export async function MatchForm({
 
       <Card className="space-y-4">
         <Field label={t('Campo / luogo')} group>
-          <CampoInput defaultLuogo={match?.luogo} defaultCampo={match?.campo} usati={usati} ricerca={ricercaCampiAttiva()} />
+          <CampoInput defaultLuogo={match?.luogo} defaultCampo={match?.campo} usati={usati} preferiti={preferiti} ricerca={ricercaCampiAttiva()} />
         </Field>
         {/* nuova partita in un centro su The Cap: si prenota il campo da qui */}
-        {!match && <PrenotaCentro />}
+        {!match && <PrenotaCentro citta={citta ? { lat: citta.lat, lon: citta.lon } : undefined} />}
         {allenamento ? (
           <Field label={t('Posti')}>
             <p className="mb-1 text-xs text-zinc-500">{t('Raggiunto questo numero, chi si convoca va in lista d’attesa.')}</p>

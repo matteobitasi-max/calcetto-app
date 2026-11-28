@@ -27,7 +27,11 @@ export type Match = {
   /** Il posto scelto dalla mappa (indirizzo e coordinate), se c'è. */
   campo?: Campo
   /** Il campo prenotato su The Cap (gestionale del centro): stato della prenotazione. */
-  prenotazione?: { _id: string; stato: 'confermata' | 'richiesta' | 'annullata' | 'rifiutata'; centro?: string } | null
+  prenotazione?: { _id: string; stato: 'confermata' | 'richiesta' | 'annullata' | 'rifiutata'; centro?: string; centroId?: string; campo?: string } | null
+  /** Campo prenotato fuori dall'app (per telefono o di persona). */
+  campoPrenotato?: boolean
+  /** Campo ancora da prenotare: promemoria con il campo consigliato alla chiusura delle convocazioni. */
+  campoDaPrenotare?: boolean
   /** Allenamento: convocazioni come una partita, ma niente squadre, risultato né classifica. */
   tipo?: 'allenamento'
   /** La lega è una "Squadra" (Club) in cui convoca l'allenatore: le partite hanno i convocati scelti da lui. */
@@ -106,7 +110,8 @@ export type Pagamento = { giocatoreId: string; stato: 'dichiarato' | 'confermato
 
 const matchFields = `
   _id, _rev, "legaId": lega._ref, "legaNome": lega->nome, tipo, campo,
-  "prenotazione": prenotazione->{_id, "stato": coalesce(stato, "confermata"), "centro": centro->nome}, "squadra": lega->club == true && lega->tipo == "squadra" && lega->autoconvocazione != true, "pagelleAttive": lega->club == true && lega->tipo == "squadra" && lega->pagelle != false, "club": lega->club == true && lega->tipo == "squadra", "formato": lega->formato, "moduloLega": lega->modulo, "formazione": formazione{modulo, "posti": posti[]{posto, "id": giocatore._ref}}, "pagelle": coalesce(pagelle[]{"giocatoreId": giocatore._ref, voto, nota}, []), "convocati": convocati[]._ref, data, luogo, postiDisponibili, postiAutomatici, quota, note, aperturaConvocazioni, chiusuraConvocazioni, durataFinestraMinuti, "serieId": serie._ref, notificaInviataIl,
+  "prenotazione": prenotazione->{_id, "stato": coalesce(stato, "confermata"), "centro": centro->nome, "centroId": centro._ref, campo},
+  campoPrenotato, campoDaPrenotare, "squadra": lega->club == true && lega->tipo == "squadra" && lega->autoconvocazione != true, "pagelleAttive": lega->club == true && lega->tipo == "squadra" && lega->pagelle != false, "club": lega->club == true && lega->tipo == "squadra", "formato": lega->formato, "moduloLega": lega->modulo, "formazione": formazione{modulo, "posti": posti[]{posto, "id": giocatore._ref}}, "pagelle": coalesce(pagelle[]{"giocatoreId": giocatore._ref, voto, nota}, []), "convocati": convocati[]._ref, data, luogo, postiDisponibili, postiAutomatici, quota, note, aperturaConvocazioni, chiusuraConvocazioni, durataFinestraMinuti, "serieId": serie._ref, notificaInviataIl,
   "stato": coalesce(stato, "aperta"),
   "convocazioni": coalesce(convocazioni[]{_key, risposta, rispostoIl, aggiunto, "giocatore": giocatore->{${playerFields}}}, []),
   "squadraA": coalesce(squadraA[]->{${playerFields}}, []),
