@@ -55,3 +55,17 @@ export async function dettagliCampo(placeId: string, sessione: string, lingua = 
   if (!p.id || p.location?.latitude == null || p.location.longitude == null) return null
   return { placeId: p.id, nome: p.displayName?.text ?? '', indirizzo: p.formattedAddress, lat: p.location.latitude, lon: p.location.longitude }
 }
+
+// I contatti della scheda Google di un posto (telefono, sito, link alla scheda): per verificare chi registra
+// un centro sportivo. Si legge una volta sola, alla registrazione.
+export async function contattiPosto(placeId: string): Promise<{ telefono?: string; sito?: string; mappa?: string } | null> {
+  const chiave = CHIAVE()
+  if (!chiave || !/^[\w-]{10,300}$/.test(placeId)) return null
+  const r = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=it`, {
+    headers: { 'X-Goog-Api-Key': chiave, 'X-Goog-FieldMask': 'nationalPhoneNumber,internationalPhoneNumber,websiteUri,googleMapsUri' },
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null)
+  if (!r?.ok) return null
+  const p = (await r.json()) as { nationalPhoneNumber?: string; internationalPhoneNumber?: string; websiteUri?: string; googleMapsUri?: string }
+  return { telefono: p.internationalPhoneNumber ?? p.nationalPhoneNumber, sito: p.websiteUri, mappa: p.googleMapsUri }
+}

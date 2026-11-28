@@ -36,7 +36,16 @@ export type Centro = {
   gestori: string[]
   /** Prenotazioni dall'app dei giocatori: confermate subito, da approvare (predefinito) o spente. */
   prenotazioniApp: ModoApp
+  /** Verifica del titolare: finché non è approvato, il centro usa il gestionale ma non è collegato all'app. */
+  verifica: StatoVerifica
+  motivoRifiuto?: string
+  ragioneSociale?: string
+  piva?: string
+  /** I contatti della scheda Google del posto (per la verifica: si chiama quel numero). */
+  google?: { telefono?: string; sito?: string; mappa?: string }
 }
+
+export type StatoVerifica = 'in_attesa' | 'approvato' | 'rifiutato'
 
 export type ModoApp = 'auto' | 'richiesta' | 'spente'
 export const MODI_APP: ModoApp[] = ['richiesta', 'auto', 'spente']
@@ -78,7 +87,7 @@ export const OCCUPANO = '["confermata", "richiesta"]'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, [])`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), motivoRifiuto, ragioneSociale, piva, google`
 const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, "serie": serie,
   "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email`
 

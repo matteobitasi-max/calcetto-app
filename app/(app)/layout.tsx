@@ -19,6 +19,7 @@ import { KmAutomatici } from '@/components/km-automatici'
 import { getT } from '@/lib/lingua'
 import { wrapDaProporre } from '@/lib/wrap'
 import { getMioCentro } from '@/lib/centro'
+import { sanity } from '@/lib/sanity'
 import { WrapInvito } from '@/components/wrap-invito'
 
 
@@ -123,6 +124,7 @@ async function LegaEUtente() {
           titolare={titolare}
           ospite={!!me.ospite}
           centro={centro?.nome}
+          centriDaVerificare={titolare ? await sanity.fetch<number>(`count(*[_type == "centro" && coalesce(verifica, "in_attesa") == "in_attesa"])`).catch(() => 0) : 0}
         />
       </div>
       <Link

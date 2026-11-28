@@ -40,9 +40,18 @@ async function Impostazioni() {
         <Field label="Indirizzo (dalla mappa)" group>
           <CampoInput defaultLuogo={centro.indirizzo} defaultCampo={centro.posto} ricerca={ricercaCampiAttiva()} placeholder="Cerca il centro sulla mappa…" maxLength={120} />
         </Field>
-        <Field label="Telefono">
-          <input name="telefono" type="tel" maxLength={30} defaultValue={centro.telefono} className={inputClass} />
-        </Field>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Ragione sociale">
+            <input name="ragioneSociale" maxLength={100} defaultValue={centro.ragioneSociale} className={inputClass} />
+          </Field>
+          <Field label="Partita IVA">
+            <input name="piva" maxLength={20} defaultValue={centro.piva} className={inputClass} />
+          </Field>
+          <Field label="Telefono">
+            <input name="telefono" type="tel" maxLength={30} defaultValue={centro.telefono} className={inputClass} />
+          </Field>
+        </div>
+        <p className="text-xs text-stone-500">Cambiando il posto sulla mappa, il centro torna in verifica.</p>
         <PillSalva label="Salva il centro" />
       </ActionForm>
 
@@ -102,6 +111,9 @@ async function Impostazioni() {
 
       <section className={riquadro}>
         <h2 className="font-bold">📱 Prenotazioni dall’app</h2>
+        {centro.verifica !== 'approvato' && (
+          <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-950 dark:text-sky-100">⏳ Si attivano quando il centro è verificato.</p>
+        )}
         <p className="text-sm text-stone-500">
           Chi crea una partita su The Cap e sceglie il vostro centro sulla mappa può prenotare il campo da lì: vede solo gli orari liberi e voi trovate la prenotazione nel calendario.
           {!centro.posto && ' Per farvi trovare, scegliete il centro sulla mappa qui sopra.'}

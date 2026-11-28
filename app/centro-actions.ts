@@ -5,10 +5,12 @@ import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { sanity } from '@/lib/sanity'
-import { getUtente } from '@/lib/player'
+import { getUtente, isTitolare } from '@/lib/player'
 import { leggiCampo } from '@/lib/campo'
 import { addMinuti, romeLocalToISO, isoToRomeLocal, addDays } from '@/lib/dates'
-import { avvisaOrganizzatore, collegaPerEmail } from '@/lib/centro-app'
+import { avvisaOrganizzatore, avvisaTitolare, collegaPerEmail } from '@/lib/centro-app'
+import { contattiPosto } from '@/lib/google-maps'
+import { inviaAUtenti } from '@/lib/push'
 import { GIORNI_SETTIMANA, festivitaItaliane, orarioDel, type OrarioGiorno } from '@/lib/orari-centro'
 import { METODI, MODI_APP, OCCUPANO, TIPI_CAMPO, getMioCentro, minuti, prezzoPer, requireCentro, type CampoCentro, type Metodo, type ModoApp, type TipoCampo } from '@/lib/centro'
 import type { FormState } from './actions'
@@ -32,6 +34,16 @@ export async function creaCentro(_prev: FormState, fd: FormData): Promise<FormSt
   if (await getMioCentro()) redirect('/centro')
   const nome = str(fd, 'nome').slice(0, 60)
   if (!nome) return { error: 'Scrivi il nome del centro.' }
+  const ragioneSociale = str(fd, 'ragioneSociale').slice(0, 100)
+  const piva = str(fd, 'piva').replace(/\s/g, '').toUpperCase().slice(0, 20)
+  const telefono = str(fd, 'telefono').slice(0, 30)
+  if (!ragioneSociale) return { error: 'Scrivi la ragione sociale (o il nome dell’associazione).' }
+  if (!/^(IT)?\d{11}$|^[A-Z]{2}[A-Z0-9]{2,13}$/.test(piva)) return { error: 'Partita IVA non valida (11 cifre).' }
+  if (!/^\+?[\d\s./-]{6,}$/.test(telefono)) return { error: 'Scrivi il telefono del centro.' }
+  const posto = leggiCampo(fd.get('campo'))
+  if (!posto) return { error: 'Scegli il centro dalla mappa: è il modo in cui i giocatori lo trovano.' }
+  const giaPreso = await postoOccupato(posto.placeId)
+  if (giaPreso) return { error: 'Questo centro è già su The Cap. Se è tuo, scrivici dalla pagina Supporto.' }
   // i campi a gruppi: quanti, tipo, dentro/fuori e prezzo orario (oppure "li inserisco dopo")
   const campi: CampoCentro[] = []
   if (fd.get('saltaCampi') !== '1') {
@@ -50,19 +62,42 @@ export async function creaCentro(_prev: FormState, fd: FormData): Promise<FormSt
     }
     if (campi.length > 30) return { error: 'Massimo 30 campi.' }
   }
-  const posto = leggiCampo(fd.get('campo'))
-  await sanity.create({
+  const titolare = await isTitolare()
+  const google = await contattiPosto(posto.placeId).catch(() => null)
+  const nuovo = await sanity.create({
     _type: 'centro',
     nome,
+    ragioneSociale,
+    piva,
+    telefono,
+    // il titolare non deve verificare sé stesso; tutti gli altri aspettano la sua approvazione
+    verifica: titolare ? 'approvato' : 'in_attesa',
+    ...(google && { google }),
     ...(str(fd, 'luogo') && { indirizzo: str(fd, 'luogo').slice(0, 120) }),
-    ...(posto && { posto }),
+    posto,
     apre: '09:00',
     chiude: '24:00',
     gestori: [utente.id],
     campi,
   })
+  if (!titolare) {
+    await avvisaTitolare({
+      title: `🏟️ Nuovo centro da verificare: ${nome}`,
+      body: `${str(fd, 'luogo') || ''} · ${ragioneSociale}`,
+      url: '/centri',
+      tag: `centro-${nuovo._id}`,
+    })
+  }
   ;(await cookies()).set(COOKIE_MODO, 'centro', { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
   redirect('/centro')
+}
+
+// Un posto (scheda Google) può essere di un solo centro (tranne quelli rifiutati).
+async function postoOccupato(placeId: string, tranne?: string) {
+  return sanity.fetch<number>(
+    `count(*[_type == "centro" && posto.placeId == $p && coalesce(verifica, "in_attesa") != "rifiutato" ${tranne ? '&& _id != $tranne' : ''}])`,
+    { p: placeId, ...(tranne && { tranne }) },
+  )
 }
 
 export async function salvaCentro(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -72,11 +107,31 @@ export async function salvaCentro(_prev: FormState, fd: FormData): Promise<FormS
   const posto = leggiCampo(fd.get('campo'))
   const indirizzo = str(fd, 'luogo').slice(0, 120)
   const telefono = str(fd, 'telefono').slice(0, 30)
+  const ragioneSociale = str(fd, 'ragioneSociale').slice(0, 100)
+  const piva = str(fd, 'piva').replace(/\s/g, '').toUpperCase().slice(0, 20)
+  if (!posto) return { error: 'Scegli il centro dalla mappa.' }
+  // cambiare posto sulla mappa: deve essere libero, e un centro già approvato torna in verifica
+  const cambiato = posto.placeId !== centro.posto?.placeId
+  if (cambiato && (await postoOccupato(posto.placeId, centro._id))) return { error: 'Questo centro è già su The Cap. Se è tuo, scrivici dalla pagina Supporto.' }
+  const torna = cambiato && centro.verifica === 'approvato' && !(await isTitolare())
+  const google = cambiato ? await contattiPosto(posto.placeId).catch(() => null) : null
   await sanity
     .patch(centro._id)
-    .set({ nome, ...(indirizzo && { indirizzo }), ...(posto && { posto }), ...(telefono && { telefono }) })
-    .unset([...(indirizzo ? [] : ['indirizzo']), ...(posto ? [] : ['posto']), ...(telefono ? [] : ['telefono'])])
+    .set({
+      nome,
+      posto,
+      ...(indirizzo && { indirizzo }),
+      ...(telefono && { telefono }),
+      ...(ragioneSociale && { ragioneSociale }),
+      ...(piva && { piva }),
+      ...(google && { google }),
+      ...(torna && { verifica: 'in_attesa' }),
+    })
+    .unset([...(indirizzo ? [] : ['indirizzo']), ...(telefono ? [] : ['telefono'])])
     .commit()
+  if (torna) {
+    await avvisaTitolare({ title: `🏟️ ${nome} ha cambiato posto: da verificare`, body: indirizzo, url: '/centri', tag: `centro-${centro._id}` })
+  }
   revalidatePath('/centro', 'layout')
 }
 
@@ -357,6 +412,43 @@ export async function togliBlocco(id: string) {
   const esiste = await sanity.fetch<number>(`count(*[_type == "bloccoApp" && _id == $id && centro._ref == $c])`, { id, c: centro._id })
   if (esiste) await sanity.delete(id)
   revalidatePath('/centro', 'layout')
+}
+
+// ---------- Verifica dei centri (solo il titolare dell'app) ----------
+
+async function centroDaVerificare(id: string) {
+  if (!(await isTitolare())) throw new Error('Solo il titolare può verificare i centri')
+  const c = await sanity.fetch<{ _id: string; nome: string; gestori?: string[] } | null>(`*[_type == "centro" && _id == $id][0]{_id, nome, gestori}`, { id })
+  if (!c) throw new Error('Centro non trovato')
+  return c
+}
+
+export async function approvaCentro(id: string) {
+  const c = await centroDaVerificare(id)
+  await sanity.patch(id).set({ verifica: 'approvato', verificatoIl: new Date().toISOString() }).unset(['motivoRifiuto']).commit()
+  await inviaAUtenti(c.gestori ?? [], {
+    title: `✅ ${c.nome} è attivo su The Cap`,
+    body: 'I giocatori che scelgono il vostro centro sulla mappa ora possono prenotare il campo dall’app.',
+    url: '/centro',
+    tag: `verifica-${id}`,
+  }).catch(() => undefined)
+  revalidatePath('/centri')
+}
+
+export async function rifiutaCentro(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const c = await centroDaVerificare(id)
+  const motivo = str(fd, 'motivo').slice(0, 200) || 'Non siamo riusciti a verificare che il centro sia vostro.'
+  await sanity.patch(id).set({ verifica: 'rifiutato', motivoRifiuto: motivo }).commit()
+  await inviaAUtenti(c.gestori ?? [], { title: `❌ ${c.nome}: verifica non riuscita`, body: motivo, url: '/centro', tag: `verifica-${id}` }).catch(() => undefined)
+  revalidatePath('/centri')
+  return undefined
+}
+
+// Toglie l'approvazione (il centro resta, ma non è più collegato all'app).
+export async function revocaCentro(id: string) {
+  await centroDaVerificare(id)
+  await sanity.patch(id).set({ verifica: 'in_attesa' }).commit()
+  revalidatePath('/centri')
 }
 
 // ---------- Gestori ----------

@@ -32,6 +32,17 @@ async function Nuovo() {
         <Field label="Nome del centro">
           <input name="nome" required maxLength={60} placeholder="Es. Centro Sportivo Saini" className={inputClass} />
         </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Ragione sociale">
+            <input name="ragioneSociale" required maxLength={100} placeholder="Es. Saini Sport SSD a r.l." className={inputClass} />
+          </Field>
+          <Field label="Partita IVA">
+            <input name="piva" required inputMode="numeric" maxLength={20} placeholder="11 cifre" className={inputClass} />
+          </Field>
+        </div>
+        <Field label="Telefono del centro">
+          <input name="telefono" type="tel" required maxLength={30} placeholder="Quello che rispondete al bancone" className={inputClass} />
+        </Field>
         <Field label="Dove si trova" group>
           <CampoInput ricerca={ricercaCampiAttiva()} placeholder="Cerca il centro sulla mappa…" maxLength={120} />
         </Field>

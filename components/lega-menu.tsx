@@ -50,6 +50,7 @@ export function LegaMenu({
   titolare = false,
   ospite = false,
   centro,
+  centriDaVerificare,
 }: {
   corrente: LegaVoce
   altre: LegaVoce[]
@@ -58,6 +59,8 @@ export function LegaMenu({
   ospite?: boolean
   /** Il centro sportivo che gestisco: dal menu si passa al gestionale. */
   centro?: string
+  /** Titolare: quanti centri sportivi aspettano la verifica. */
+  centriDaVerificare?: number
 }) {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -132,6 +135,12 @@ export function LegaMenu({
           {titolare && (
             <Link href="/leghe" role="menuitem" className={voce} onClick={() => setOpen(false)}>
               👑 {t('Tutte le leghe')}
+            </Link>
+          )}
+          {titolare && (
+            <Link href="/centri" role="menuitem" className={voce} onClick={() => setOpen(false)}>
+              🏟️ Centri sportivi
+              {!!centriDaVerificare && <span className="ml-auto rounded-full bg-sky-600 px-2 text-xs font-bold text-white">{centriDaVerificare}</span>}
             </Link>
           )}
           {centro && (

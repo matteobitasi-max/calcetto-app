@@ -10,13 +10,14 @@ import { inviaAGiocatori, inviaAUtenti } from './push'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, [])`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa")`
 
 export type CentroPubblico = { id: string; nome: string; modo: Centro['prenotazioniApp']; apre: string; chiude: string; gruppi: Gruppo[] }
 
+// Il centro approvato su quel posto: solo i centri verificati dal titolare sono collegati all'app.
 export async function centroDaPosto(placeId: string): Promise<Centro | null> {
   if (!/^[\w-]{10,300}$/.test(placeId)) return null
-  return sanity.fetch<Centro | null>(`*[_type == "centro" && posto.placeId == $p][0]{${centroFields}}`, { p: placeId })
+  return sanity.fetch<Centro | null>(`*[_type == "centro" && posto.placeId == $p && verifica == "approvato"][0]{${centroFields}}`, { p: placeId })
 }
 
 export const pubblico = (c: Centro): CentroPubblico => ({ id: c._id, nome: c.nome, modo: c.prenotazioniApp, apre: c.apre, chiude: c.chiude, gruppi: gruppi(c) })
@@ -64,7 +65,7 @@ type Richiesta = { centroId: string; gruppo: string; inizio: string; durata: num
 // Prima di creare la partita: il centro accetta prenotazioni dall'app e c'è un campo libero a quell'ora?
 export async function verificaPrenotazione(r: Richiesta): Promise<{ centro: Centro } | { errore: string }> {
   const centro = await getCentro(r.centroId)
-  if (!centro || centro.prenotazioniApp === 'spente') return { errore: 'Questo centro non accetta prenotazioni dall’app: contattalo direttamente.' }
+  if (!centro || centro.verifica !== 'approvato' || centro.prenotazioniApp === 'spente') return { errore: 'Questo centro non accetta prenotazioni dall’app: contattalo direttamente.' }
   const ora = isoToRomeLocal(r.inizio).slice(11)
   const orario = orarioDel(centro, isoToRomeLocal(r.inizio).slice(0, 10))
   if (!orario.aperto) return { errore: `Quel giorno il centro è chiuso (${orario.motivo}).` }
@@ -259,4 +260,13 @@ export async function collegaPrenotazione(p: string, r: { matchId: string; legaI
     )
     .patch(r.matchId, (q) => q.set({ prenotazione: { _type: 'reference', _ref: p, _weak: true } }))
     .commit()
+}
+
+// ---------- Verifica dei centri ----------
+
+// Avvisa il titolare dell'app (es. un nuovo centro da verificare).
+export async function avvisaTitolare(payload: { title: string; body: string; url: string; tag?: string }) {
+  const { EMAIL_TITOLARE } = await import('./contatti')
+  const id = await utenteDaEmail(EMAIL_TITOLARE)
+  if (id) await inviaAUtenti([id], payload).catch(() => undefined)
 }

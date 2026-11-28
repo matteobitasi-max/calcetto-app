@@ -27,6 +27,9 @@ export default function CentroLayout({ children }: LayoutProps<'/'>) {
           <MenuCentro />
         </div>
       </header>
+      <Suspense>
+        <StatoVerifica />
+      </Suspense>
       <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-[max(1rem,var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] lg:px-6">{children}</main>
     </div>
   )
@@ -38,6 +41,32 @@ async function NomeCentro() {
     <div className="min-w-0 flex-1">
       <p className="truncate font-bold leading-tight">{centro?.nome ?? 'Il tuo centro sportivo'}</p>
       <p className="text-xs font-medium uppercase tracking-wide text-orange-600">Gestionale centro sportivo</p>
+    </div>
+  )
+}
+
+// Il centro non ancora verificato (o rifiutato): il gestionale funziona, ma non è collegato all'app.
+async function StatoVerifica() {
+  const centro = await getMioCentro()
+  if (!centro || centro.verifica === 'approvato') return null
+  const rifiutato = centro.verifica === 'rifiutato'
+  return (
+    <div className={`mx-auto mt-3 w-full max-w-6xl px-4 lg:px-6`}>
+      <p className={`rounded-xl p-3 text-sm ${rifiutato ? 'bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-200' : 'bg-sky-50 text-sky-900 dark:bg-sky-950 dark:text-sky-100'}`}>
+        {rifiutato ? (
+          <>
+            ❌ <b>Verifica non riuscita</b>
+            {centro.motivoRifiuto ? `: ${centro.motivoRifiuto}` : ''}. Il gestionale funziona, ma il centro non è collegato all’app.{' '}
+            <a href="/supporto" className="font-semibold underline">
+              Scrivici
+            </a>
+          </>
+        ) : (
+          <>
+            ⏳ <b>Centro in verifica.</b> Vi contatteremo al numero del centro per confermare che è vostro. Intanto potete usare il gestionale; le prenotazioni dall’app si attivano dopo la verifica.
+          </>
+        )}
+      </p>
     </div>
   )
 }
