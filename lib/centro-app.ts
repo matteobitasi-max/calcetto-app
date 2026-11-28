@@ -127,7 +127,7 @@ export async function verificaPrenotazione(r: Richiesta): Promise<{ centro: Cent
 // Crea la prenotazione per la partita (confermata o da confermare) e avvisa i gestori del centro.
 export async function prenotaPerPartita(
   centro: Centro,
-  r: Richiesta & { matchId: string; legaId: string; legaNome: string; organizzatoreId: string; organizzatore: string; telefono?: string },
+  r: Richiesta & { matchId: string; legaId: string; legaNome: string; organizzatoreId: string; organizzatore: string; telefono?: string; preferisciDentro?: boolean },
 ) {
   const fine = new Date(Date.parse(r.inizio) + r.durata * 60_000).toISOString()
   const campo = await campoLibero(centro, r.gruppo, r.inizio, fine)
@@ -144,6 +144,7 @@ export async function prenotaPerPartita(
     nota: `📱 Prenotata dall’app da ${r.organizzatore}`,
     prezzo: prezzoPer(campo, r.durata),
     stato,
+    ...(r.preferisciDentro && !campo.coperto && { preferenza: 'dentro' }),
     lega: { _type: 'reference', _ref: r.legaId, _weak: true },
     match: { _type: 'reference', _ref: r.matchId, _weak: true },
     organizzatore: { _type: 'reference', _ref: r.organizzatoreId, _weak: true },
@@ -210,6 +211,8 @@ export async function liberaPerPartita(matchId: string) {
     return
   }
   await sanity.patch(p._id).set({ stato: 'annullata' }).commit()
+  const fineP = await sanity.fetch<string>(`*[_id == $id][0].fine`, { id: p._id })
+  await avvisaSeLiberoCoperto(p.centro, p.inizio, fineP).catch(() => undefined)
   await avvisaCentro(centro ?? {}, {
     title: `❌ Prenotazione annullata · ${p.cliente}`,
     body: `${new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(p.inizio))} · la partita è stata annullata, il campo è di nuovo libero`,
@@ -219,16 +222,24 @@ export async function liberaPerPartita(matchId: string) {
 }
 
 // Il centro risponde (conferma, rifiuta o annulla): l'organizzatore della partita viene avvisato.
-export async function avvisaOrganizzatore(p: { organizzatoreId?: string; matchId?: string }, centro: string, esito: 'confermata' | 'rifiutata' | 'annullata', quando: string) {
+export async function avvisaOrganizzatore(
+  p: { organizzatoreId?: string; matchId?: string },
+  centro: string,
+  esito: 'confermata' | 'rifiutata' | 'annullata' | 'spostata',
+  quando: string,
+  campo?: string,
+) {
   if (!p.organizzatoreId) return
   await inviaAGiocatori([p.organizzatoreId], (t) => ({
     title:
-      esito === 'confermata'
+      esito === 'spostata'
+        ? `🔁 ${t('{centro} ti ha spostato su {campo}', { centro, campo: campo ?? '' })}`
+        : esito === 'confermata'
         ? `✅ ${t('Campo confermato da {centro}', { centro })}`
         : esito === 'rifiutata'
           ? `❌ ${t('{centro} non può darti il campo', { centro })}`
           : `❌ ${t('{centro} ha annullato la prenotazione', { centro })}`,
-    body: esito === 'confermata' ? quando : t('{quando}: scegli un altro orario o un altro campo.', { quando }),
+    body: esito === 'confermata' || esito === 'spostata' ? quando : t('{quando}: scegli un altro orario o un altro campo.', { quando }),
     url: p.matchId ? `/partite/${p.matchId}` : '/',
     tag: `campo-${p.matchId ?? centro}`,
   })).catch(() => undefined)
@@ -371,7 +382,7 @@ export const idPrenotazioneSerie = (seriesId: string, giorno: string) => `prenot
 // Prenota il campo per i giorni della serie (le settimane occupate o chiuse si saltano) con un solo avviso al centro.
 export async function prenotaFissa(
   centroId: string,
-  r: { seriesId: string; gruppo: string; giorni: string[]; ora: string; durata: number; legaId: string; legaNome: string; organizzatoreId: string; organizzatore: string; telefono?: string },
+  r: { seriesId: string; gruppo: string; giorni: string[]; ora: string; durata: number; legaId: string; legaNome: string; organizzatoreId: string; organizzatore: string; telefono?: string; preferisciDentro?: boolean },
 ) {
   const centro = await getCentro(centroId)
   if (!centro || centro.verifica !== 'approvato' || centro.prenotazioniApp === 'spente') return { errore: 'Questo centro non accetta prenotazioni dall’app.' as string, prenotati: [] as string[], saltati: [] as { giorno: string; motivo: string }[] }
@@ -401,6 +412,7 @@ export async function prenotaFissa(
       nota: `🔁 Prenotazione fissa dall’app (${r.organizzatore})`,
       prezzo: prezzoPer(campo, r.durata),
       stato,
+      ...(r.preferisciDentro && !campo.coperto && { preferenza: 'dentro' }),
       serie: `fissa-${r.seriesId}`,
       lega: { _type: 'reference', _ref: r.legaId, _weak: true },
       match: { _type: 'reference', _ref: `match-${r.seriesId}-${giorno}`, _weak: true },
@@ -451,4 +463,31 @@ export async function annullaFissa(seriesId: string) {
     }).catch(() => undefined)
   }
   return { liberati, rimasti }
+}
+
+// ---------- Preferenza "campo coperto" ----------
+
+// Si è liberato un campo a quell'ora: se è coperto e qualcuno (prenotato all'aperto, stesso tipo) lo preferiva,
+// il centro viene avvisato e può spostarlo con un tocco dalla prenotazione.
+export async function avvisaSeLiberoCoperto(centroId: string, inizio: string, fine: string) {
+  const centro = await getCentro(centroId)
+  if (!centro) return
+  const chi = await sanity.fetch<{ _id: string; campo: string; cliente: string; inizio: string }[]>(
+    `*[_type == "prenotazione" && centro._ref == $c && preferenza == "dentro" && coalesce(stato, "confermata") in ${OCCUPANO} && inizio < $fine && fine > $inizio]{_id, campo, cliente, inizio}`,
+    { c: centroId, inizio, fine },
+  )
+  for (const p of chi) {
+    const attuale = centro.campi.find((x) => x._key === p.campo)
+    if (!attuale || attuale.coperto) continue
+    const pFine = await sanity.fetch<string>(`*[_id == $id][0].fine`, { id: p._id })
+    const prese = await occupate(centro._id, p.inizio, pFine, p._id)
+    const coperto = campiAttivi(centro).find((x) => x.coperto && x.tipo === attuale.tipo && !prese.some((o) => o.campo === x._key))
+    if (!coperto) continue
+    await avvisaCentro(centro, {
+      title: `🏠 Si è liberato ${coperto.nome}`,
+      body: `${p.cliente} preferiva un campo coperto (${quandoBreve(p.inizio)}): tocca per spostarlo`,
+      url: `/centro/prenotazione/${p._id}`,
+      tag: `coperto-${p._id}`,
+    }).catch(() => undefined)
+  }
 }

@@ -505,4 +505,8 @@ export const partite: Record<string, string> = {
   "Convocazioni": "Aufgebot",
   "Si aprono": "Öffnen",
   "Per": "Für",
+  "Es. portate la maglia scura": "Z. B. dunkles Trikot mitbringen",
+  "Se si libera, preferisco un campo coperto": "Wenn einer frei wird, lieber ein überdachter Platz",
+  "Il centro lo vede e, se può, ti sposta: ti arriva una notifica.": "Die Anlage sieht es und verlegt dich, wenn möglich: Du bekommst eine Benachrichtigung.",
+  "{centro} ti ha spostato su {campo}": "{centro} hat dich auf {campo} verlegt",
 }

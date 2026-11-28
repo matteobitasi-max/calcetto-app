@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { METODI, NOME_METODO, getPrenotazione, requireCentro } from '@/lib/centro'
-import { annullaPrenotazione, rispondiRichiesta, salvaPrenotazione, segnaPagato, togliPagamento } from '@/app/centro-actions'
+import { METODI, NOME_METODO, campiAttivi, getPrenotazione, requireCentro } from '@/lib/centro'
+import { sanity } from '@/lib/sanity'
+import { ActionForm } from '@/components/action-form'
+import { annullaPrenotazione, rispondiRichiesta, salvaPrenotazione, segnaPagato, spostaSuCampo, togliPagamento } from '@/app/centro-actions'
 import { PrenotazioneForm } from '@/components/prenotazione-form'
 import { SubmitButton } from '@/components/submit-button'
-import { Loading } from '@/components/ui'
+import { Loading, inputClass } from '@/components/ui'
 import { isoToRomeLocal } from '@/lib/dates'
 
 export default function PrenotazionePage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +28,12 @@ async function Dettaglio({ params }: { params: Promise<{ id: string }> }) {
   const giorno = isoToRomeLocal(p.inizio).slice(0, 10)
   const quando = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(p.inizio))
   const annullata = p.stato === 'annullata' || p.stato === 'rifiutata'
+  // i campi liberi alla stessa ora (per spostare la prenotazione)
+  const prese = await sanity.fetch<string[]>(
+    `*[_type == "prenotazione" && centro._ref == $c && _id != $id && coalesce(stato, "confermata") in ["confermata", "richiesta"] && inizio < $fine && fine > $inizio].campo`,
+    { c: centro._id, id: p._id, inizio: p.inizio, fine: p.fine },
+  )
+  const liberi = campiAttivi(centro).filter((c) => c._key !== p.campo && !prese.includes(c._key))
   const richiesta = p.stato === 'richiesta'
   const dallApp = !!p.matchId
 
@@ -121,6 +129,26 @@ async function Dettaglio({ params }: { params: Promise<{ id: string }> }) {
           </div>
         )}
         {p.nota && <p className="mt-3 whitespace-pre-line text-sm text-stone-600 dark:text-zinc-300">{p.nota}</p>}
+        {p.preferenza === 'dentro' && !annullata && !campo?.coperto && (
+          <p className="mt-2 rounded-xl bg-amber-50 p-2.5 text-sm font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">🏠 Preferirebbe un campo coperto, se se ne libera uno.</p>
+        )}
+        {/* spostare su un altro campo libero alla stessa ora (chi ha prenotato dall'app riceve la notifica) */}
+        {!annullata && liberi.length > 0 && (
+          <ActionForm action={spostaSuCampo.bind(null, p._id)} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-stone-200 p-3 dark:border-zinc-800">
+            <label className="min-w-0 flex-1 space-y-1 text-sm">
+              <span className="font-semibold">🔁 Sposta su un altro campo</span>
+              <select name="campo" defaultValue={liberi.find((c) => c.coperto && c.tipo === campo?.tipo)?._key ?? liberi[0]._key} className={inputClass}>
+                {liberi.map((c) => (
+                  <option key={c._key} value={c._key}>
+                    {c.nome} · a {c.tipo} · {c.coperto ? '🏠 dentro' : '🌤️ fuori'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <SubmitButton className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-bold text-white dark:bg-white dark:text-zinc-900">Sposta</SubmitButton>
+            {dallApp && <p className="w-full text-xs text-stone-500">Chi ha prenotato dall’app riceve la notifica del cambio campo.</p>}
+          </ActionForm>
+        )}
       </div>
 
       {!annullata && (

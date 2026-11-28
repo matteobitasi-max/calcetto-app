@@ -392,6 +392,7 @@ export async function salvaPartita(matchId: string | null, _prev: FormState, for
         organizzatoreId: admin._id,
         organizzatore: displayName(admin),
         telefono: admin.telefono,
+        preferisciDentro: formData.get('preferisciDentro') === 'on',
       })
       if (r.prenotati.length && r.centro) {
         fissa = { centroId: r.centro._id, centro: r.centro.nome, gruppo: str(formData, 'gruppoCentro'), giorni: r.prenotati, fino: giorni.at(-1)! }
@@ -479,6 +480,7 @@ export async function salvaPartita(matchId: string | null, _prev: FormState, for
         organizzatoreId: admin._id,
         organizzatore: displayName(admin),
         telefono: admin.telefono,
+        preferisciDentro: formData.get('preferisciDentro') === 'on',
       })
       if (fatta) await sanity.patch(id).set({ prenotazione: { _type: 'reference', _ref: fatta.id, _weak: true } }).commit()
     }

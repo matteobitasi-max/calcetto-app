@@ -77,6 +77,8 @@ export type Prenotazione = {
   organizzatoreId?: string
   /** Email di chi prenota (scritta dal centro): se è su The Cap, la prenotazione si collega alla sua partita. */
   email?: string
+  /** Chi prenota dall'app preferirebbe un campo coperto, se se ne libera uno. */
+  preferenza?: 'dentro'
 }
 
 // Orari esclusi dalle prenotazioni dall'app (il centro li tiene per sé: manutenzione, scuola calcio, telefonate…).
@@ -97,7 +99,7 @@ const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(ap
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
   orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, motivoRifiuto, ragioneSociale, piva, google, telegram`
 const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, "serie": serie,
-  "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email`
+  "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email, preferenza`
 
 // Il centro che gestisco (il primo, se ne gestissi più d'uno).
 export const getMioCentro = cache(async (): Promise<Centro | null> => {

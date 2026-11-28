@@ -505,4 +505,8 @@ export const partite: Record<string, string> = {
   "Convocazioni": "Convocatorias",
   "Si aprono": "Se abren",
   "Per": "Durante",
+  "Es. portate la maglia scura": "Ej. traed la camiseta oscura",
+  "Se si libera, preferisco un campo coperto": "Si se libera, prefiero un campo cubierto",
+  "Il centro lo vede e, se può, ti sposta: ti arriva una notifica.": "El centro lo ve y, si puede, te cambia: te llegará una notificación.",
+  "{centro} ti ha spostato su {campo}": "{centro} te ha cambiado a {campo}",
 }

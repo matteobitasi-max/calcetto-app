@@ -205,6 +205,16 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
                   </span>
                 </p>
               ) : null}
+              {/* campo all'aperto scelto, ma il centro ne ha anche di coperti dello stesso tipo: preferenza */}
+              {centroScelto && gruppoScelto && !gruppoScelto.coperto && centroScelto.gruppi.some((g) => g.coperto && g.tipo === gruppoScelto.tipo) && (
+                <label className="flex items-start gap-2 rounded-lg bg-zinc-50 p-2 text-xs dark:bg-zinc-950">
+                  <input type="checkbox" name="preferisciDentro" className="mt-0.5" />
+                  <span>
+                    🏠 {t('Se si libera, preferisco un campo coperto')}
+                    <span className="block text-zinc-500">{t('Il centro lo vede e, se può, ti sposta: ti arriva una notifica.')}</span>
+                  </span>
+                </label>
+              )}
               {quando.ripeti && centroScelto && gruppoScelto && (
                 <div className="space-y-1.5 rounded-lg bg-sky-50 p-2.5 text-xs dark:bg-sky-950/40">
                   <p className="font-bold">

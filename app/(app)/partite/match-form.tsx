@@ -89,7 +89,7 @@ export async function MatchForm({
           </Field>
         </div>
         <Field label={t('Note')}>
-          <textarea name="note" rows={3} defaultValue={match?.note} className={inputClass} />
+          <textarea name="note" rows={1} defaultValue={match?.note} placeholder={t('Es. portate la maglia scura')} className={`${inputClass} min-h-[2.5rem] resize-y`} />
         </Field>
       </Card>
       </QuandoProvider>

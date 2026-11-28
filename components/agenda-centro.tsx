@@ -61,6 +61,7 @@ export function Agenda({ prenotazioni, campi, centro, giorno, oggi, adesso }: { 
                   {p.matchId && !richiesta && '📱 '}
                   {p.serie && '🔁 '}
                   {p.cliente}
+                  {p.preferenza === 'dentro' && ' · 🏠?'}
                 </span>
                 <span className="block truncate text-sm text-stone-500 dark:text-zinc-400">
                   {campo} · {euro(p.prezzo ?? 0)}

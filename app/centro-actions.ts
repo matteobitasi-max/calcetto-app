@@ -8,7 +8,7 @@ import { sanity } from '@/lib/sanity'
 import { getUtente, isTitolare } from '@/lib/player'
 import { leggiCampo } from '@/lib/campo'
 import { addMinuti, romeLocalToISO, isoToRomeLocal, addDays } from '@/lib/dates'
-import { avvisaOrganizzatore, avvisaTitolare, collegaPerEmail } from '@/lib/centro-app'
+import { avvisaOrganizzatore, avvisaSeLiberoCoperto, avvisaTitolare, collegaPerEmail } from '@/lib/centro-app'
 import { contattiPosto } from '@/lib/google-maps'
 import { VERSIONE_TERMINI } from '@/lib/consensi'
 import { inviaAUtenti } from '@/lib/push'
@@ -345,6 +345,9 @@ export async function annullaPrenotazione(id: string, tutteLeSuccessive = false)
   await tx.commit()
   // prenotata dall'app: l'organizzatore della partita lo sa
   if (p.organizzatoreId) await avvisaOrganizzatore(p, centro.nome, 'annullata', quandoBreve(p.inizio))
+  // si è liberato un campo: chi lo preferiva coperto potrebbe esserci spostato
+  const fineP = await sanity.fetch<string>(`*[_id == $id][0].fine`, { id })
+  await avvisaSeLiberoCoperto(centro._id, p.inizio, fineP).catch(() => undefined)
   revalidatePath('/centro', 'layout')
   redirect(`/centro?giorno=${isoToRomeLocal(p.inizio).slice(0, 10)}`)
 }
@@ -364,6 +367,10 @@ export async function rispondiRichiesta(id: string, conferma: boolean) {
   for (const x of ids) tx.patch(x, (q) => q.set({ stato: conferma ? 'confermata' : 'rifiutata' }))
   await tx.commit()
   await avvisaOrganizzatore(p, centro.nome, conferma ? 'confermata' : 'rifiutata', quandoBreve(p.inizio))
+  if (!conferma) {
+    const fineP = await sanity.fetch<string>(`*[_id == $id][0].fine`, { id })
+    await avvisaSeLiberoCoperto(centro._id, p.inizio, fineP).catch(() => undefined)
+  }
   revalidatePath('/centro', 'layout')
 }
 
@@ -387,6 +394,31 @@ export async function salvaAnnullamento(ore: number) {
 export async function salvaOreIntere(solo: boolean) {
   const centro = await requireCentro()
   await sanity.patch(centro._id).set({ soloOreIntere: solo }).commit()
+  revalidatePath('/centro', 'layout')
+}
+
+// Sposta una prenotazione su un altro campo libero alla stessa ora (es. al coperto che si è liberato):
+// chi l'ha prenotata dall'app riceve la notifica.
+export async function spostaSuCampo(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const centro = await requireCentro()
+  const p = await sanity.fetch<{ _id: string; inizio: string; fine: string; campo: string; pagato?: object; matchId?: string; organizzatoreId?: string } | null>(
+    `*[_type == "prenotazione" && _id == $id && centro._ref == $c && coalesce(stato, "confermata") in ${OCCUPANO}][0]{_id, inizio, fine, campo, pagato, "matchId": match._ref, "organizzatoreId": organizzatore._ref}`,
+    { id, c: centro._id },
+  )
+  if (!p) return { error: 'Prenotazione non trovata.' }
+  const nuovo = centro.campi.find((c) => c._key === str(fd, 'campo') && c.attivo !== false)
+  if (!nuovo || nuovo._key === p.campo) return { error: 'Scegli un altro campo.' }
+  const conflitto = await occupato(centro._id, nuovo._key, p.inizio, p.fine, id)
+  if (conflitto) return { error: `${nuovo.nome} è occupato a quell’ora (${conflitto.cliente}).` }
+  const durata = Math.round((Date.parse(p.fine) - Date.parse(p.inizio)) / 60_000)
+  await sanity
+    .patch(id)
+    .set({ campo: nuovo._key, ...(!p.pagato && { prezzo: prezzoPer(nuovo, durata) }) })
+    .unset(nuovo.coperto ? ['preferenza'] : [])
+    .commit()
+  if (p.organizzatoreId) {
+    await avvisaOrganizzatore(p, centro.nome, 'spostata', `${quandoBreve(p.inizio)} · ${nuovo.coperto ? '🏠 coperto' : '🌤️ all’aperto'}`, nuovo.nome)
+  }
   revalidatePath('/centro', 'layout')
 }
 
