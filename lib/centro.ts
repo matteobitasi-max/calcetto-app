@@ -36,6 +36,8 @@ export type Centro = {
   gestori: string[]
   /** Prenotazioni dall'app dei giocatori: confermate subito, da approvare (predefinito) o spente. */
   prenotazioniApp: ModoApp
+  /** Annullamento gratuito dall'app fino a tante ore prima (0 = sempre). Dopo, l'organizzatore deve chiamare il centro. */
+  annullamentoOre: number
   /** Verifica del titolare: finché non è approvato, il centro usa il gestionale ma non è collegato all'app. */
   verifica: StatoVerifica
   motivoRifiuto?: string
@@ -46,6 +48,8 @@ export type Centro = {
   /** I contatti della scheda Google del posto (per la verifica: si chiama quel numero). */
   google?: { telefono?: string; sito?: string; mappa?: string }
 }
+
+export const ORE_ANNULLAMENTO = [0, 2, 6, 12, 24, 48] as const
 
 export type StatoVerifica = 'in_attesa' | 'approvato' | 'rifiutato'
 
@@ -89,7 +93,7 @@ export const OCCUPANO = '["confermata", "richiesta"]'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), motivoRifiuto, ragioneSociale, piva, google, telegram`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), motivoRifiuto, ragioneSociale, piva, google, telegram`
 const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, "serie": serie,
   "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email`
 

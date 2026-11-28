@@ -13,6 +13,8 @@ export type CentroLiberi = {
   mio?: boolean
   luogo?: string
   posto?: { placeId: string; lat: number; lon: number; indirizzo?: string }
+  /** Annullamento gratuito fino a tante ore prima (0 = sempre). */
+  annullamentoOre?: number
 }
 export type Scelta = { centro: CentroLiberi; gruppo: Gruppo; ora: string }
 

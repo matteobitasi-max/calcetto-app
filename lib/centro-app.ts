@@ -11,7 +11,7 @@ import { inviaTelegram } from './telegram'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), telegram`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), telegram, telefono, "annullamentoOre": coalesce(annullamentoOre, 0)`
 
 // Avvisa il centro: notifica ai gestori (app o browser) e messaggio nelle chat Telegram collegate.
 export async function avvisaCentro(centro: { gestori?: string[]; telegram?: { chatId: string }[] }, p: { title: string; body: string; url: string; tag?: string }) {
@@ -23,7 +23,7 @@ export async function avvisaCentro(centro: { gestori?: string[]; telegram?: { ch
   ])
 }
 
-export type CentroPubblico = { id: string; nome: string; modo: Centro['prenotazioniApp']; apre: string; chiude: string; gruppi: Gruppo[] }
+export type CentroPubblico = { id: string; nome: string; modo: Centro['prenotazioniApp']; apre: string; chiude: string; gruppi: Gruppo[]; annullamentoOre: number }
 
 // Il centro approvato su quel posto: solo i centri verificati dal titolare sono collegati all'app.
 export async function centroDaPosto(placeId: string): Promise<Centro | null> {
@@ -31,7 +31,36 @@ export async function centroDaPosto(placeId: string): Promise<Centro | null> {
   return sanity.fetch<Centro | null>(`*[_type == "centro" && posto.placeId == $p && verifica == "approvato"][0]{${centroFields}}`, { p: placeId })
 }
 
-export const pubblico = (c: Centro): CentroPubblico => ({ id: c._id, nome: c.nome, modo: c.prenotazioniApp, apre: c.apre, chiude: c.chiude, gruppi: gruppi(c) })
+export const pubblico = (c: Centro): CentroPubblico => ({
+  id: c._id,
+  nome: c.nome,
+  modo: c.prenotazioniApp,
+  apre: c.apre,
+  chiude: c.chiude,
+  gruppi: gruppi(c),
+  annullamentoOre: c.annullamentoOre ?? 0,
+})
+
+// ---------- Regola di annullamento ----------
+
+// Fino a quando una prenotazione si può annullare o cambiare gratis dall'app (null = sempre).
+export const termineAnnullamento = (ore: number | undefined, inizio: string) => (ore ? new Date(Date.parse(inizio) - ore * 3_600_000).toISOString() : null)
+
+const quandoBreve = (iso: string) =>
+  new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(iso))
+
+// La prenotazione della partita è ancora annullabile dall'app? Se no, il messaggio con il telefono del centro.
+export async function controllaAnnullamento(matchId: string): Promise<string | null> {
+  const p = await sanity.fetch<{ inizio: string; stato?: string; centro: { nome: string; telefono?: string; ore?: number } } | null>(
+    `*[_type == "prenotazione" && match._ref == $m && coalesce(stato, "confermata") in ${OCCUPANO}][0]{inizio, stato, "centro": centro->{nome, telefono, "ore": annullamentoOre}}`,
+    { m: matchId },
+  )
+  // le richieste non ancora confermate si possono sempre ritirare
+  if (!p || p.stato === 'richiesta') return null
+  const termine = termineAnnullamento(p.centro?.ore, p.inizio)
+  if (!termine || Date.now() < Date.parse(termine)) return null
+  return `Il campo si può annullare o cambiare dall’app solo fino a ${p.centro.ore} ore prima (${quandoBreve(termine)}). Ora chiama ${p.centro.nome}${p.centro.telefono ? ` al ${p.centro.telefono}` : ''}.`
+}
 
 async function getCentro(id: string) {
   return sanity.fetch<Centro | null>(`*[_type == "centro" && _id == $id][0]{${centroFields}}`, { id })
@@ -135,6 +164,10 @@ export async function spostaPrenotazione(prenotazioneId: string, inizio: string,
   const fine = new Date(Date.parse(inizio) + durata * 60_000).toISOString()
   if (p.inizio === inizio && p.fine === fine) return null
   const centro = await getCentro(p.centro)
+  const termine = p.stato !== 'richiesta' ? termineAnnullamento(centro?.annullamentoOre, p.inizio) : null
+  if (centro && termine && Date.now() >= Date.parse(termine)) {
+    return `Il campo si può spostare dall’app solo fino a ${centro.annullamentoOre} ore prima. Ora chiama ${centro.nome}${centro.telefono ? ` al ${centro.telefono}` : ''}.`
+  }
   if (!centro) return null
   const attuale = centro.campi.find((c) => c._key === p.campo)
   const campo = attuale ? await campoLibero(centro, chiaveGruppo(attuale), inizio, fine, prenotazioneId) : null
@@ -150,14 +183,29 @@ export async function spostaPrenotazione(prenotazioneId: string, inizio: string,
 }
 
 // La partita è annullata: il campo torna libero e il centro lo sa.
+// Oltre il termine di annullamento del centro la prenotazione resta: il centro viene avvisato che la partita è
+// annullata e decide lui (può annullarla dal gestionale).
 export async function liberaPerPartita(matchId: string) {
-  const p = await sanity.fetch<{ _id: string; centro: string; cliente: string; inizio: string } | null>(
-    `*[_type == "prenotazione" && match._ref == $m && coalesce(stato, "confermata") in ${OCCUPANO}][0]{_id, "centro": centro._ref, cliente, inizio}`,
+  const p = await sanity.fetch<{ _id: string; centro: string; cliente: string; inizio: string; stato?: string } | null>(
+    `*[_type == "prenotazione" && match._ref == $m && coalesce(stato, "confermata") in ${OCCUPANO}][0]{_id, "centro": centro._ref, cliente, inizio, stato}`,
     { m: matchId },
   )
   if (!p) return
+  const centro = await sanity.fetch<{ gestori?: string[]; telegram?: { chatId: string }[]; ore?: number } | null>(
+    `*[_type == "centro" && _id == $id][0]{gestori, telegram, "ore": annullamentoOre}`,
+    { id: p.centro },
+  )
+  const termine = termineAnnullamento(centro?.ore, p.inizio)
+  if (p.stato !== 'richiesta' && termine && Date.now() >= Date.parse(termine)) {
+    await avvisaCentro(centro ?? {}, {
+      title: `⚠️ Partita annullata oltre il termine · ${p.cliente}`,
+      body: `${quandoBreve(p.inizio)} · la prenotazione resta: contattate l’organizzatore o annullatela dal gestionale`,
+      url: `/centro/prenotazione/${p._id}`,
+      tag: `prenotazione-${p._id}`,
+    }).catch(() => undefined)
+    return
+  }
   await sanity.patch(p._id).set({ stato: 'annullata' }).commit()
-  const centro = await sanity.fetch<{ gestori?: string[]; telegram?: { chatId: string }[] } | null>(`*[_type == "centro" && _id == $id][0]{gestori, telegram}`, { id: p.centro })
   await avvisaCentro(centro ?? {}, {
     title: `❌ Prenotazione annullata · ${p.cliente}`,
     body: `${new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(p.inizio))} · la partita è stata annullata, il campo è di nuovo libero`,

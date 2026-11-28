@@ -19,6 +19,7 @@ export function CampoPartita({
   posto,
   citta,
   prenotato,
+  termine,
 }: {
   matchId: string
   giorno: string
@@ -29,6 +30,8 @@ export function CampoPartita({
   citta?: { lat: number; lon: number }
   /** Il campo prenotato su The Cap: centro e chiave del campo (per sapere il tipo). */
   prenotato?: { centroId?: string; campo?: string; stato: string } | null
+  /** Fino a quando il campo prenotato si annulla o cambia gratis dall'app (regola del centro). */
+  termine?: string | null
 }) {
   const t = useT()
   const [aperto, setAperto] = useState(false)
@@ -85,7 +88,11 @@ export function CampoPartita({
               type="button"
               disabled={inCorso}
               onClick={() => {
-                if (confirm(t('Annullare il campo prenotato? Il centro viene avvisato.'))) avvia(() => annullaCampoPartita(matchId))
+                if (confirm(t('Annullare il campo prenotato? Il centro viene avvisato.')))
+                  avvia(async () => {
+                    const e = await annullaCampoPartita(matchId)
+                    if (e) setErrore(e)
+                  })
               }}
               className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-300"
             >
@@ -99,6 +106,14 @@ export function CampoPartita({
           )}
         </div>
       </div>
+      {haCampo && termine && (
+        <p className={`text-xs ${new Date(termine) > new Date() ? 'text-zinc-500' : 'font-semibold text-amber-700 dark:text-amber-400'}`}>
+          {new Date(termine) > new Date()
+            ? t('Annullabile o modificabile gratis fino a {quando}.', { quando: t.data(termine, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })
+            : t('Il termine per annullare dall’app è passato: per cambiare, chiama il centro.')}
+        </p>
+      )}
+      {errore && !aperto && <p className="text-xs font-semibold text-red-700 dark:text-red-400">{errore}</p>}
       {aperto && (
         <div className="space-y-2 rounded-lg bg-orange-50 p-2 dark:bg-orange-950/30">
           <p className="text-xs text-zinc-600 dark:text-zinc-300">

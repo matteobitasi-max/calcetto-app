@@ -455,4 +455,8 @@ export const partite: Record<string, string> = {
   "Ora avete il campo a {tipo}. Tocca per cambiarlo.": "Vous avez un terrain à {tipo}. Touche pour le changer.",
   "Scelta non valida.": "Choix non valide.",
   "Il campo non è più libero: scegline un altro.": "Le terrain n’est plus libre : choisis-en un autre.",
+  "Annullabile o modificabile gratis fino a {quando}.": "Annulable ou modifiable gratuitement jusqu’au {quando}.",
+  "Il termine per annullare dall’app è passato: per cambiare, chiama il centro.": "Le délai pour annuler dans l’app est passé : pour changer, appelle le centre.",
+  "Annullabile gratis fino a {n} ore prima.": "Annulation gratuite jusqu’à {n} heures avant.",
+  "Annullabile gratis fino all’inizio.": "Annulation gratuite jusqu’au début.",
 }

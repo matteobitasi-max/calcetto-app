@@ -1,10 +1,10 @@
 import { Suspense } from 'react'
-import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
+import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaAnnullamento, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
 import { NotificheToggle } from '@/components/notifiche-toggle'
 import { codiceCollegamento, telegramAttivo, usernameBot } from '@/lib/telegram'
 import { EditorCampi, EditorOrari } from '@/components/editor-centro'
 import { settimanaCompleta } from '@/lib/orari-centro'
-import { MODI_APP, campiAttivi, oggiRoma, requireCentro } from '@/lib/centro'
+import { MODI_APP, ORE_ANNULLAMENTO, campiAttivi, oggiRoma, requireCentro } from '@/lib/centro'
 import { ricercaCampiAttiva } from '@/lib/google-maps'
 import { ActionForm } from '@/components/action-form'
 import { CampoInput } from '@/components/campo-input'
@@ -170,6 +170,24 @@ async function Impostazioni() {
                 <span className="block text-xs text-stone-500">
                   {m === 'richiesta' ? 'Arriva una richiesta, la confermate voi (il campo intanto è tenuto)' : m === 'auto' ? 'Se il campo è libero, è subito prenotato' : 'Dall’app non si prenota: si chiama il centro'}
                 </span>
+              </SubmitButton>
+            </form>
+          ))}
+        </div>
+      </section>
+
+      <section className={riquadro}>
+        <h2 className="font-bold">⏱️ Regola di annullamento</h2>
+        <p className="text-sm text-stone-500">
+          Fino a quando chi prenota dall’app può annullare o cambiare il campo da solo, gratis. Dopo quel termine dall’app non si può più: deve chiamarvi, e voi decidete (dal gestionale potete sempre annullare). La regola si vede quando prenotano.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {ORE_ANNULLAMENTO.map((o) => (
+            <form key={o} action={salvaAnnullamento.bind(null, o)}>
+              <SubmitButton
+                className={`rounded-full border-2 px-3 py-1.5 text-sm font-semibold ${centro.annullamentoOre === o ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/40' : 'border-stone-200 hover:border-stone-400 dark:border-zinc-700'}`}
+              >
+                {o === 0 ? 'Sempre (nessun limite)' : `Fino a ${o} ore prima`}
               </SubmitButton>
             </form>
           ))}

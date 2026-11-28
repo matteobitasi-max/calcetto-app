@@ -68,6 +68,13 @@ async function Dettaglio({ params }: { params: Promise<{ id: string }> }) {
             📱 Prenotata dall’app{p.lega ? ` · lega ${p.lega}` : ''}
           </p>
         )}
+        {dallApp && centro.annullamentoOre > 0 && !annullata && (
+          <p className="mt-1 text-xs text-stone-500">
+            ⏱️ Dall’app si annulla fino a{' '}
+            {new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(Date.parse(p.inizio) - centro.annullamentoOre * 3_600_000))}
+            ; dopo decidete voi.
+          </p>
+        )}
         {annullata ? (
           <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-200">{p.stato === 'rifiutata' ? '❌ Rifiutata' : '❌ Annullata'}</p>
         ) : richiesta ? (

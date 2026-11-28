@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     sanity.fetch<Centro[]>(
       `*[_type == "centro" && verifica == "approvato" && coalesce(prenotazioniApp, "richiesta") != "spente" && defined(posto.lat) && _id != $escludi]{
         _id, nome, indirizzo, posto, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"), "campi": coalesce(campi, []),
-        "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"), orari, "chiusure": coalesce(chiusure, []), "verifica": verifica
+        "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"), orari, "chiusure": coalesce(chiusure, []), "verifica": verifica, "annullamentoOre": coalesce(annullamentoOre, 0)
       }`,
       { escludi },
     ),

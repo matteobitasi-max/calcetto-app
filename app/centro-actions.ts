@@ -14,7 +14,7 @@ import { VERSIONE_TERMINI } from '@/lib/consensi'
 import { inviaAUtenti } from '@/lib/push'
 import { inviaTelegram } from '@/lib/telegram'
 import { GIORNI_SETTIMANA, festivitaItaliane, orarioDel, type OrarioGiorno } from '@/lib/orari-centro'
-import { METODI, MODI_APP, OCCUPANO, TIPI_CAMPO, getMioCentro, minuti, prezzoPer, requireCentro, type CampoCentro, type Metodo, type ModoApp, type TipoCampo } from '@/lib/centro'
+import { METODI, MODI_APP, OCCUPANO, ORE_ANNULLAMENTO, TIPI_CAMPO, getMioCentro, minuti, prezzoPer, requireCentro, type CampoCentro, type Metodo, type ModoApp, type TipoCampo } from '@/lib/centro'
 import type { FormState } from './actions'
 import { COOKIE_MODO, type Modo } from '@/lib/modo'
 
@@ -366,6 +366,14 @@ export async function salvaModoApp(modo: ModoApp) {
   const centro = await requireCentro()
   if (!MODI_APP.includes(modo)) throw new Error('Scelta non valida')
   await sanity.patch(centro._id).set({ prenotazioniApp: modo }).commit()
+  revalidatePath('/centro', 'layout')
+}
+
+// Fino a quante ore prima chi prenota dall'app può annullare o cambiare gratis (0 = sempre).
+export async function salvaAnnullamento(ore: number) {
+  const centro = await requireCentro()
+  if (!(ORE_ANNULLAMENTO as readonly number[]).includes(ore)) throw new Error('Scelta non valida')
+  await sanity.patch(centro._id).set({ annullamentoOre: ore }).commit()
   revalidatePath('/centro', 'layout')
 }
 

@@ -143,6 +143,11 @@ async function MatchDetail({ params }: { params: Promise<{ id: string }> }) {
             posto={match.campo ? { placeId: match.campo.placeId, lat: match.campo.lat, lon: match.campo.lon } : undefined}
             citta={player.lega.citta ? { lat: player.lega.citta.lat, lon: player.lega.citta.lon } : undefined}
             prenotato={match.prenotazione ? { centroId: match.prenotazione.centroId, campo: match.prenotazione.campo, stato: match.prenotazione.stato } : null}
+            termine={
+              match.prenotazione?.ore && match.prenotazione.inizio && match.prenotazione.stato === 'confermata'
+                ? new Date(Date.parse(match.prenotazione.inizio) - match.prenotazione.ore * 3_600_000).toISOString()
+                : null
+            }
           />
         )}
 

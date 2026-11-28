@@ -9,7 +9,7 @@ import { leggiCampo } from '@/lib/campo'
 import { periodoInCorso } from '@/lib/stagioni'
 import { cambiaPreferito } from '@/lib/preferiti'
 import { statoClub } from '@/lib/club-stato'
-import { collegaPrenotazione, liberaPerPartita, prenotaPerPartita, prenotazioneRegistrata, spostaPrenotazione, verificaPrenotazione } from '@/lib/centro-app'
+import { collegaPrenotazione, controllaAnnullamento, liberaPerPartita, prenotaPerPartita, prenotazioneRegistrata, spostaPrenotazione, verificaPrenotazione } from '@/lib/centro-app'
 import { BADGE, CATEGORIE_NOTIFICHE, COOKIE_LEGA, eta, leggiRuolo, normalizzaTelefono, PIEDI, RUOLI, SKILLS, displayName, requirePlayer, getUtente, getMemberships, isTitolare, membroDi, soloGiocatore, requireAdmin, requireForDoc, requireIn, type Player, type Skill } from '@/lib/player'
 import { assegnaPosti, conSelezione, finestra, getMatch, getPartiteTorneo, getPlayers, orarioPartita, presenti, risultatoDa, type FonteKm, type Match, type Risposta, type Stato } from '@/lib/matches'
 import { idPlaylist, intervisteDellaPlaylist } from '@/lib/interviste'
@@ -1372,8 +1372,13 @@ export async function prenotaCampoPartita(matchId: string, centroId: string, gru
   const richiesta = { centroId, gruppo, inizio: match.data, durata }
   const verificata = await verificaPrenotazione(richiesta)
   if ('errore' in verificata) return verificata.errore
-  // il campo di prima torna libero (il centro viene avvisato), poi si prenota il nuovo
-  if (match.prenotazione && ['confermata', 'richiesta'].includes(match.prenotazione.stato)) await liberaPerPartita(matchId)
+  // il campo di prima torna libero (il centro viene avvisato), poi si prenota il nuovo; oltre il termine del
+  // centro non si cambia dall'app
+  if (match.prenotazione && ['confermata', 'richiesta'].includes(match.prenotazione.stato)) {
+    const bloccato = await controllaAnnullamento(matchId)
+    if (bloccato) return bloccato
+    await liberaPerPartita(matchId)
+  }
   const fatta = await prenotaPerPartita(verificata.centro, {
     ...richiesta,
     matchId,
@@ -1398,11 +1403,14 @@ export async function prenotaCampoPartita(matchId: string, centroId: string, gru
 }
 
 // Annulla il campo prenotato su The Cap (il centro viene avvisato) e torna "da prenotare".
-export async function annullaCampoPartita(matchId: string) {
+export async function annullaCampoPartita(matchId: string): Promise<string | null> {
   await requireForDoc(matchId, 'organizzatore')
+  const bloccato = await controllaAnnullamento(matchId)
+  if (bloccato) return bloccato
   await liberaPerPartita(matchId)
   await sanity.patch(matchId).set({ campoDaPrenotare: true }).unset(['prenotazione', 'campoPrenotato']).commit()
   revalidatePath(`/partite/${matchId}`)
+  return null
 }
 
 // Campo prenotato fuori dall'app (per telefono o di persona) o ancora da prenotare.

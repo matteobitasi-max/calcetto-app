@@ -168,6 +168,9 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
                   ✅ {t('Prenoti: {campo} alle {ora}', { campo: `${centroScelto.nome} · ${t('Calcio a {n}', { n: gruppoScelto.tipo })}`, ora })}
                   <span className="block font-normal text-zinc-500">
                     {centroScelto.modo === 'auto' ? t('Il campo viene confermato subito.') : t('Il centro conferma la prenotazione: ti arriva una notifica.')}
+                    {centroScelto.annullamentoOre
+                      ? ` ${t('Annullabile gratis fino a {n} ore prima.', { n: centroScelto.annullamentoOre })}`
+                      : ` ${t('Annullabile gratis fino all’inizio.')}`}
                   </span>
                 </p>
               ) : (
