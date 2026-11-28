@@ -356,7 +356,13 @@ const quandoBreve = (iso: string) =>
 export async function rispondiRichiesta(id: string, conferma: boolean) {
   const { centro, p } = await miaPrenotazione(id)
   if (p.stato !== 'richiesta') return
-  await sanity.patch(id).set({ stato: conferma ? 'confermata' : 'rifiutata' }).commit()
+  // prenotazione fissa dall'app: si risponde per tutte le settimane della serie in una volta
+  const ids = p.serie?.startsWith('fissa-')
+    ? await sanity.fetch<string[]>(`*[_type == "prenotazione" && centro._ref == $c && serie == $s && stato == "richiesta"]._id`, { c: centro._id, s: p.serie })
+    : [id]
+  const tx = sanity.transaction()
+  for (const x of ids) tx.patch(x, (q) => q.set({ stato: conferma ? 'confermata' : 'rifiutata' }))
+  await tx.commit()
   await avvisaOrganizzatore(p, centro.nome, conferma ? 'confermata' : 'rifiutata', quandoBreve(p.inizio))
   revalidatePath('/centro', 'layout')
 }

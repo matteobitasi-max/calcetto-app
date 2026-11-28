@@ -9,7 +9,7 @@ import { leggiCampo } from '@/lib/campo'
 import { periodoInCorso } from '@/lib/stagioni'
 import { cambiaPreferito } from '@/lib/preferiti'
 import { statoClub } from '@/lib/club-stato'
-import { collegaPrenotazione, controllaAnnullamento, liberaPerPartita, prenotaPerPartita, prenotazioneRegistrata, spostaPrenotazione, verificaPrenotazione } from '@/lib/centro-app'
+import { annullaFissa, collegaPrenotazione, controllaAnnullamento, giorniSerie, prenotaFissa, liberaPerPartita, prenotaPerPartita, prenotazioneRegistrata, spostaPrenotazione, verificaPrenotazione } from '@/lib/centro-app'
 import { BADGE, CATEGORIE_NOTIFICHE, COOKIE_LEGA, eta, leggiRuolo, normalizzaTelefono, PIEDI, RUOLI, SKILLS, displayName, requirePlayer, getUtente, getMemberships, isTitolare, membroDi, soloGiocatore, requireAdmin, requireForDoc, requireIn, type Player, type Skill } from '@/lib/player'
 import { assegnaPosti, conSelezione, finestra, getMatch, getPartiteTorneo, getPlayers, orarioPartita, presenti, risultatoDa, type FonteKm, type Match, type Risposta, type Stato } from '@/lib/matches'
 import { idPlaylist, intervisteDellaPlaylist } from '@/lib/interviste'
@@ -375,8 +375,32 @@ export async function salvaPartita(matchId: string | null, _prev: FormState, for
       chiusuraGiorniPrima: daysBetween(chGiorno, giorno),
       chiusuraOra: chOra,
       durataFinestraMinuti: durataFinestra,
+      ...(['prenotato', 'dopo', 'app'].includes(str(formData, 'campoStato')) && { campoStato: str(formData, 'campoStato') }),
     })
-    await assicuraRicorrenze({ serie: { ...(serie as unknown as Series), legaId: admin.lega._id } })
+    // prenotazione fissa su The Cap: le prossime settimane (fino a 3 mesi) in una volta, le occupate si saltano
+    let fissa: Series['prenotazioneFissa'] | undefined
+    if (str(formData, 'campoStato') === 'app' && campo && str(formData, 'centroId') && /^\d{1,2}-[01]$/.test(str(formData, 'gruppoCentro'))) {
+      const giorni = giorniSerie(giorno, num(formData, 'ogniSettimane') === 2 ? 2 : 1, fineData || undefined)
+      const r = await prenotaFissa(str(formData, 'centroId'), {
+        seriesId: serie._id,
+        gruppo: str(formData, 'gruppoCentro'),
+        giorni,
+        ora,
+        durata: Math.ceil(durata / 30) * 30,
+        legaId: admin.lega._id,
+        legaNome: admin.lega.nome,
+        organizzatoreId: admin._id,
+        organizzatore: displayName(admin),
+        telefono: admin.telefono,
+      })
+      if (r.prenotati.length && r.centro) {
+        fissa = { centroId: r.centro._id, centro: r.centro.nome, gruppo: str(formData, 'gruppoCentro'), giorni: r.prenotati, fino: giorni.at(-1)! }
+        await sanity.patch(serie._id).set({ prenotazioneFissa: fissa }).commit()
+      } else {
+        await sanity.patch(serie._id).set({ campoStato: 'dopo' }).commit()
+      }
+    }
+    await assicuraRicorrenze({ serie: { ...(serie as unknown as Series), legaId: admin.lega._id, ...(fissa && { prenotazioneFissa: fissa }) } })
     // svuota la memoria delle pagine dell'app: riaprendo una pagina (es. Modifica) si vedono i dati nuovi
     revalidatePath('/', 'layout')
     redirect(`/partite/${occurrenceId(serie._id, giorno)}`)
@@ -849,6 +873,11 @@ export async function salvaSerie(seriesId: string, _prev: FormState, formData: F
   const fineData = str(formData, 'fineData')
 
   if (!luogo || ![ora, aperturaOra].every((o) => ORA.test(o))) return { error: await tr('Controlla luogo e orari.') }
+  // con la prenotazione fissa su The Cap orario, durata e frequenza non si cambiano (le prenotazioni resterebbero
+  // all'orario vecchio): prima si annulla la prenotazione fissa
+  if (current.prenotazioneFissa && (ora !== current.ora || (num(formData, 'durataMinuti') ?? 60) !== (current.durataMinuti ?? 60) || (num(formData, 'ogniSettimane') === 2 ? 2 : 1) !== (current.ogniSettimane || 1))) {
+    return { error: await tr('C’è una prenotazione fissa del campo: per cambiare orario, durata o frequenza annullala prima (qui sotto).') }
+  }
   const automatici = formData.get('postiAutomatici') === 'on'
   // allenamenti ricorrenti: più posti, niente formati da partita
   const massimo = current?.tipo === 'allenamento' ? MAX_ALLENAMENTO : MAX_GIOCATORI
@@ -902,6 +931,8 @@ export async function salvaSerie(seriesId: string, _prev: FormState, formData: F
 
 export async function attivaSerie(seriesId: string, attiva: boolean) {
   await requireForDoc(seriesId, 'organizzatore')
+  // ricorrenza fermata: le settimane prenotate al centro si liberano (quelle ancora dentro la regola di annullamento)
+  if (!attiva) await togliPrenotazioneFissa(seriesId)
   await sanity.patch(seriesId).set({ attiva }).commit()
   if (attiva) {
     const serie = await getSeries(seriesId)
@@ -910,6 +941,73 @@ export async function attivaSerie(seriesId: string, attiva: boolean) {
     await rimuoviFutureVuote(seriesId)
   }
   refresh()
+}
+
+// La prenotazione fissa della serie si annulla: le settimane future tornano libere al centro (tranne quelle oltre
+// il termine di annullamento) e le partite già create diventano "campo da prenotare".
+async function togliPrenotazioneFissa(seriesId: string) {
+  const serie = await getSeries(seriesId)
+  if (!serie?.prenotazioneFissa) return { liberati: [] as string[], rimasti: [] as string[] }
+  const r = await annullaFissa(seriesId)
+  const tx = sanity.transaction()
+  for (const giorno of r.liberati) tx.patch(occurrenceId(seriesId, giorno), (p) => p.unset(['prenotazione']).set({ campoDaPrenotare: true }))
+  tx.patch(seriesId, (p) => p.set({ campoStato: 'dopo' }).unset(['prenotazioneFissa']))
+  await tx.commit().catch(async () => {
+    // qualche partita non esiste ancora (oltre l'orizzonte): basta aggiornare la serie
+    await sanity.patch(seriesId).set({ campoStato: 'dopo' }).unset(['prenotazioneFissa']).commit()
+  })
+  return r
+}
+
+export async function annullaPrenotazioneFissa(seriesId: string): Promise<FormState> {
+  await requireForDoc(seriesId, 'organizzatore')
+  const r = await togliPrenotazioneFissa(seriesId)
+  revalidatePath('/', 'layout')
+  if (r.rimasti.length) return { error: await tr('{n} settimane restano prenotate perché oltre il termine di annullamento del centro: per quelle chiamalo.', { n: r.rimasti.length }) }
+  return undefined
+}
+
+// Rinnova la prenotazione fissa per i prossimi 3 mesi (dopo l'ultima settimana prenotata).
+export async function rinnovaPrenotazioneFissa(seriesId: string): Promise<FormState> {
+  const admin = await requireForDoc(seriesId, 'organizzatore')
+  const serie = await getSeries(seriesId)
+  const f = serie?.prenotazioneFissa
+  if (!serie || !f) return { error: await tr('Nessuna prenotazione fissa da rinnovare.') }
+  const ogni = serie.ogniSettimane || 1
+  const giorni = giorniSerie(addDays(f.fino, 7 * ogni), ogni, serie.fineData).filter((g) => !serie.esclusi?.includes(g))
+  if (!giorni.length) return { error: await tr('La ricorrenza finisce prima: non c’è niente da rinnovare.') }
+  const r = await prenotaFissa(f.centroId, {
+    seriesId,
+    gruppo: f.gruppo,
+    giorni,
+    ora: serie.ora,
+    durata: Math.ceil((serie.durataMinuti ?? 60) / 30) * 30,
+    legaId: admin.lega._id,
+    legaNome: admin.lega.nome,
+    organizzatoreId: admin._id,
+    organizzatore: displayName(admin),
+    telefono: admin.telefono,
+  })
+  if (r.errore) return { error: r.errore }
+  // (senza l'avviso di rinnovo già mandato: alla prossima scadenza si riavvisa)
+  const { centroId, centro, gruppo } = f
+  await sanity
+    .patch(seriesId)
+    .set({ prenotazioneFissa: { centroId, centro, gruppo, giorni: [...f.giorni, ...r.prenotati].slice(-60), fino: giorni.at(-1)! } })
+    .commit()
+  // le partite già create in quei giorni prendono la loro prenotazione
+  const esistenti = await sanity.fetch<string[]>(`*[_id in $ids]._id`, { ids: r.prenotati.map((g) => occurrenceId(seriesId, g)) })
+  if (esistenti.length) {
+    const tx = sanity.transaction()
+    for (const id of esistenti) {
+      const giorno = id.slice(-10)
+      tx.patch(id, (p) => p.set({ prenotazione: { _type: 'reference', _ref: `prenotazione-${seriesId}-${giorno}`, _weak: true } }).unset(['campoDaPrenotare']))
+    }
+    await tx.commit()
+  }
+  revalidatePath('/', 'layout')
+  if (r.saltati.length) return { error: await tr('Rinnovata: {n} settimane prenotate, {s} saltate (campo occupato o centro chiuso).', { n: r.prenotati.length, s: r.saltati.length }) }
+  return undefined
 }
 
 // ---------- Giocatori (organizzatori) ----------

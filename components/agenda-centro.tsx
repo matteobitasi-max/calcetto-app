@@ -84,7 +84,7 @@ export function Agenda({ prenotazioni, campi, centro, giorno, oggi, adesso }: { 
               {richiesta ? (
                 <>
                   <form action={rispondiRichiesta.bind(null, p._id, true)} className="flex-1">
-                    <SubmitButton className="w-full rounded-xl bg-green-600 py-2 font-bold text-white">✅ Conferma</SubmitButton>
+                    <SubmitButton className="w-full rounded-xl bg-green-600 py-2 font-bold text-white">{p.serie?.startsWith('fissa-') ? '✅ Conferma serie' : '✅ Conferma'}</SubmitButton>
                   </form>
                   <form action={rispondiRichiesta.bind(null, p._id, false)} className="flex-1">
                     <SubmitButton className="w-full rounded-xl border border-red-300 py-2 font-bold text-red-700 dark:text-red-300" confirm="Rifiutare la richiesta? L’organizzatore riceve un avviso.">

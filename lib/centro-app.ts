@@ -329,3 +329,121 @@ export async function avvisaTitolare(payload: { title: string; body: string; url
   const id = await utenteDaEmail(EMAIL_TITOLARE)
   if (id) await inviaAUtenti([id], payload).catch(() => undefined)
 }
+
+// ---------- Prenotazione fissa (partite ricorrenti) ----------
+
+// Quante settimane si prenotano in una volta (poi si rinnova).
+export const SETTIMANE_FISSA = 13
+
+// I giorni della serie da prenotare: dal primo, ogni N settimane, al massimo SETTIMANE_FISSA, non oltre la fine.
+export function giorniSerie(primo: string, ogni: number, fine?: string, quanti = SETTIMANE_FISSA) {
+  const giorni: string[] = []
+  for (let d = primo; giorni.length < quanti && (!fine || d <= fine); ) {
+    giorni.push(d)
+    const [y, m, g] = d.split('-').map(Number)
+    d = new Date(Date.UTC(y, m - 1, g + 7 * (ogni || 1))).toISOString().slice(0, 10)
+  }
+  return giorni
+}
+
+// Settimana per settimana: il campo del gruppo è libero (e il centro aperto) a quell'ora?
+export async function settimaneLibere(centro: Centro, gruppo: string, giorni: string[], ora: string, durata: number) {
+  return Promise.all(
+    giorni.map(async (giorno) => {
+      const o = orarioDel(centro, giorno)
+      if (!o.aperto) return { giorno, libero: false, motivo: o.motivo ?? 'chiuso' }
+      if (minuti(ora) < minuti(o.apre) || minuti(ora) + durata > minuti(o.chiude)) return { giorno, libero: false, motivo: `aperto ${o.apre}–${o.chiude}` }
+      const inizio = romeLocalToISO(`${giorno}T${ora}`)
+      const fine = new Date(Date.parse(inizio) + durata * 60_000).toISOString()
+      const campo = await campoLibero(centro, gruppo, inizio, fine)
+      return { giorno, libero: !!campo, motivo: campo ? undefined : 'occupato' }
+    }),
+  )
+}
+
+export const idPrenotazioneSerie = (seriesId: string, giorno: string) => `prenotazione-${seriesId}-${giorno}`
+
+// Prenota il campo per i giorni della serie (le settimane occupate o chiuse si saltano) con un solo avviso al centro.
+export async function prenotaFissa(
+  centroId: string,
+  r: { seriesId: string; gruppo: string; giorni: string[]; ora: string; durata: number; legaId: string; legaNome: string; organizzatoreId: string; organizzatore: string; telefono?: string },
+) {
+  const centro = await getCentro(centroId)
+  if (!centro || centro.verifica !== 'approvato' || centro.prenotazioniApp === 'spente') return { errore: 'Questo centro non accetta prenotazioni dall’app.' as string, prenotati: [] as string[], saltati: [] as { giorno: string; motivo: string }[] }
+  const stato = centro.prenotazioniApp === 'auto' ? 'confermata' : 'richiesta'
+  const prenotati: string[] = []
+  const saltati: { giorno: string; motivo: string }[] = []
+  let nomeCampo = ''
+  for (const giorno of r.giorni) {
+    const o = orarioDel(centro, giorno)
+    const inizio = romeLocalToISO(`${giorno}T${r.ora}`)
+    const fine = new Date(Date.parse(inizio) + r.durata * 60_000).toISOString()
+    const campo = o.aperto ? await campoLibero(centro, r.gruppo, inizio, fine) : null
+    if (!campo || Date.parse(inizio) < Date.now()) {
+      saltati.push({ giorno, motivo: !o.aperto ? (o.motivo ?? 'chiuso') : 'occupato' })
+      continue
+    }
+    nomeCampo = campo.nome
+    await sanity.createOrReplace({
+      _id: idPrenotazioneSerie(r.seriesId, giorno),
+      _type: 'prenotazione',
+      centro: { _type: 'reference', _ref: centro._id },
+      campo: campo._key,
+      inizio,
+      fine,
+      cliente: r.legaNome.slice(0, 80),
+      ...(r.telefono && { telefono: r.telefono }),
+      nota: `🔁 Prenotazione fissa dall’app (${r.organizzatore})`,
+      prezzo: prezzoPer(campo, r.durata),
+      stato,
+      serie: `fissa-${r.seriesId}`,
+      lega: { _type: 'reference', _ref: r.legaId, _weak: true },
+      match: { _type: 'reference', _ref: `match-${r.seriesId}-${giorno}`, _weak: true },
+      organizzatore: { _type: 'reference', _ref: r.organizzatoreId, _weak: true },
+    } as never)
+    prenotati.push(giorno)
+  }
+  if (prenotati.length) {
+    const giornoSett = new Intl.DateTimeFormat('it-IT', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${prenotati[0]}T12:00:00Z`))
+    await avvisaCentro(centro, {
+      title: `${stato === 'richiesta' ? '📥' : '📅'} Prenotazione fissa · ${r.legaNome}`,
+      body: `Ogni ${giornoSett} alle ${r.ora} · ${nomeCampo} · ${prenotati.length} settimane${stato === 'richiesta' ? ' · da confermare' : ''}`,
+      url: `/centro/prenotazione/${idPrenotazioneSerie(r.seriesId, prenotati[0])}`,
+      tag: `fissa-${r.seriesId}`,
+    })
+  }
+  return { errore: null, prenotati, saltati, centro }
+}
+
+// Annulla le prenotazioni fisse future della serie (quelle ancora dentro la regola di annullamento): il centro
+// riceve un solo avviso. Ritorna i giorni liberati e quelli rimasti (oltre il termine).
+export async function annullaFissa(seriesId: string) {
+  const lista = await sanity.fetch<{ _id: string; inizio: string; stato?: string; centro: string; cliente: string }[]>(
+    `*[_type == "prenotazione" && serie == $s && coalesce(stato, "confermata") in ${OCCUPANO} && inizio > $ora]{_id, inizio, stato, "centro": centro._ref, cliente}`,
+    { s: `fissa-${seriesId}`, ora: new Date().toISOString() },
+  )
+  if (!lista.length) return { liberati: [] as string[], rimasti: [] as string[] }
+  const centro = await getCentro(lista[0].centro)
+  const liberati: string[] = []
+  const rimasti: string[] = []
+  const tx = sanity.transaction()
+  for (const p of lista) {
+    const termine = p.stato !== 'richiesta' ? termineAnnullamento(centro?.annullamentoOre, p.inizio) : null
+    if (termine && Date.now() >= Date.parse(termine)) {
+      rimasti.push(isoToRomeLocal(p.inizio).slice(0, 10))
+      continue
+    }
+    tx.patch(p._id, (q) => q.set({ stato: 'annullata' }))
+    liberati.push(isoToRomeLocal(p.inizio).slice(0, 10))
+  }
+  await tx.commit()
+  if (liberati.length && centro) {
+    await avvisaCentro(centro, {
+      title: `❌ Prenotazione fissa annullata · ${lista[0].cliente}`,
+      body: `${liberati.length} settimane di nuovo libere${rimasti.length ? ` · ${rimasti.length} restano (oltre il termine di annullamento)` : ''}`,
+      url: '/centro',
+      tag: `fissa-${seriesId}`,
+    }).catch(() => undefined)
+  }
+  return { liberati, rimasti }
+}

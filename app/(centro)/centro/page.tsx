@@ -67,7 +67,13 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
   const disponibili = Array.from({ length: giorniVista }, (_, i) => oreAperte(centro, addDays(inizio, i))).reduce((x, o) => x + o, 0) * campi.length
   const valore = confermate.reduce((s, p) => s + (p.prezzo ?? 0), 0)
   const incassato = confermate.filter((p) => p.pagato).reduce((s, p) => s + (p.prezzo ?? 0), 0)
-  const [richieste, blocchi] = await Promise.all([richiesteInAttesa(centro._id), vista === 'giorno' ? blocchiTra(centro._id, da, a) : Promise.resolve([])])
+  const [richiesteTutte, blocchi] = await Promise.all([richiesteInAttesa(centro._id), vista === 'giorno' ? blocchiTra(centro._id, da, a) : Promise.resolve([])])
+
+  // le richieste di una prenotazione fissa (una per settimana) in una riga sola, con quante settimane sono
+  const settimanePerSerie = new Map<string, number>()
+  for (const r of richiesteTutte) if (r.serie?.startsWith('fissa-')) settimanePerSerie.set(r.serie, (settimanePerSerie.get(r.serie) ?? 0) + 1)
+  const richiesteUniche = richiesteTutte.filter((r, i) => !r.serie?.startsWith('fissa-') || richiesteTutte.findIndex((x) => x.serie === r.serie) === i)
+  const richieste = richiesteUniche
 
   // la linea di "adesso", solo oggi e negli orari di apertura
   const adesso = giorno === oggi ? minuti(isoToRomeLocal(new Date()).slice(11)) : null
@@ -153,12 +159,15 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
       {/* le richieste arrivate dall'app, da confermare o rifiutare */}
       {richieste.length > 0 && (
         <section className="space-y-2 rounded-2xl border-2 border-sky-500 bg-sky-50 p-3 dark:bg-sky-950/40">
-          <h2 className="font-bold text-sky-900 dark:text-sky-100">📥 {richieste.length === 1 ? '1 richiesta dall’app da confermare' : `${richieste.length} richieste dall’app da confermare`}</h2>
+          <h2 className="font-bold text-sky-900 dark:text-sky-100">📥 {richiesteUniche.length === 1 ? '1 richiesta dall’app da confermare' : `${richiesteUniche.length} richieste dall’app da confermare`}</h2>
           <ul className="space-y-1.5">
-            {richieste.map((r) => (
+            {richiesteUniche.map((r) => (
               <li key={r._id} className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm dark:bg-zinc-900">
                 <Link href={`/centro/prenotazione/${r._id}`} className="min-w-0 flex-1 hover:underline">
-                  <span className="font-semibold">{r.cliente}</span>
+                  <span className="font-semibold">
+                    {r.serie?.startsWith('fissa-') && `🔁 ${settimanePerSerie.get(r.serie)} settimane · `}
+                    {r.cliente}
+                  </span>
                   <span className="text-stone-500">
                     {' · '}
                     {new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(r.inizio))} ·{' '}
@@ -166,7 +175,7 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
                   </span>
                 </Link>
                 <form action={rispondiRichiesta.bind(null, r._id, true)}>
-                  <SubmitButton className="rounded-lg bg-green-600 px-3 py-1 text-xs font-bold text-white hover:bg-green-700">Conferma</SubmitButton>
+                  <SubmitButton className="rounded-lg bg-green-600 px-3 py-1 text-xs font-bold text-white hover:bg-green-700">{r.serie?.startsWith('fissa-') ? 'Conferma tutta la serie' : 'Conferma'}</SubmitButton>
                 </form>
                 <form action={rispondiRichiesta.bind(null, r._id, false)}>
                   <SubmitButton className="rounded-lg border border-red-300 px-3 py-1 text-xs font-bold text-red-700 hover:bg-red-50 dark:text-red-300" confirm="Rifiutare la richiesta? L’organizzatore riceve un avviso e il campo torna libero.">

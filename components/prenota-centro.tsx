@@ -18,7 +18,7 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [posto, setPosto] = useState<{ placeId: string; lat?: number; lon?: number } | null>(null)
-  const [quando, setQuando] = useState({ data: '', durata: 60, ripeti: false, giocatori: null as number | null })
+  const [quando, setQuando] = useState({ data: '', durata: 60, ripeti: false, giocatori: null as number | null, ogni: 1, fine: '' })
   const [centro, setCentro] = useState<CentroBase | null>(null)
   const [liberi, setLiberi] = useState<{ chiave: string; centro: Record<string, string[]>; vicini: CentroLiberi[] } | null>(null)
   const [stato, setStato] = useState<Stato | null>(null)
@@ -40,9 +40,13 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
         durata: Number(fd.get('durataMinuti')) || 60,
         ripeti: fd.get('ripeti') === 'on',
         giocatori: automatici ? null : Number(fd.get('postiDisponibili')) || null,
+        ogni: fd.get('ogniSettimane') === '2' ? 2 : 1,
+        fine: String(fd.get('fineData') ?? ''),
       }
       setPosto((x) => (x?.placeId === p?.placeId ? x : p))
-      setQuando((x) => (x.data === nuovo.data && x.durata === nuovo.durata && x.ripeti === nuovo.ripeti && x.giocatori === nuovo.giocatori ? x : nuovo))
+      setQuando((x) =>
+        x.data === nuovo.data && x.durata === nuovo.durata && x.ripeti === nuovo.ripeti && x.giocatori === nuovo.giocatori && x.ogni === nuovo.ogni && x.fine === nuovo.fine ? x : nuovo,
+      )
     }
     const avvio = setTimeout(leggi, 300)
     // anche dopo un tocco (selettori di data, posti…): un attimo dopo, quando i campi nascosti sono aggiornati
@@ -96,9 +100,10 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   const dati = liberi?.chiave === chiave ? liberi : null
   const centroLiberi: CentroLiberi | null = centroOk && dati ? { ...centroOk, perGruppo: dati.centro } : null
   const vicini = dati?.vicini ?? []
-  const puoPrenotare = !quando.ripeti
+  // anche per le partite ricorrenti: diventa una prenotazione fissa (le prossime settimane, fino a 3 mesi)
+  const puoPrenotare = true
   // di base: prenota se il campo scelto è un centro su The Cap, altrimenti "ho già il campo"
-  const statoOra: Stato = stato ?? (centroOk && !quando.ripeti ? 'app' : 'prenotato')
+  const statoOra: Stato = stato ?? (centroOk ? 'app' : 'prenotato')
   const prenota = statoOra === 'app' && puoPrenotare
 
   // la scelta in vigore: quella toccata, se ancora libera; altrimenti il consigliato all'ora della partita
@@ -112,6 +117,22 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   const inVigore = valida ?? (auto ? { centroId: auto.centro.id, gruppo: auto.gruppo.chiave, ora } : null)
   const centroScelto = tutti.find((c) => c.id === inVigore?.centroId)
   const gruppoScelto = centroScelto?.gruppi.find((g) => g.chiave === inVigore?.gruppo)
+
+  // prenotazione fissa: settimana per settimana, il campo scelto è libero a quell'ora?
+  const chiaveSett = prenota && quando.ripeti && inVigore && giorno ? `${inVigore.centroId}|${inVigore.gruppo}|${giorno}|${inVigore.ora}|${quando.durata}|${quando.ogni}|${quando.fine}` : ''
+  const [settimane, setSettimane] = useState<{ chiave: string; lista: { giorno: string; libero: boolean; motivo?: string }[] } | null>(null)
+  useEffect(() => {
+    if (!chiaveSett) return
+    const [centroId, gruppo, g, o, durata, ogni, fine] = chiaveSett.split('|')
+    const ctrl = new AbortController()
+    fetch(`/api/centri/settimane?${new URLSearchParams({ centro: centroId, gruppo, giorno: g, ora: o, durata, ogni, fine })}`, { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((d: { settimane?: { giorno: string; libero: boolean; motivo?: string }[] }) => setSettimane({ chiave: chiaveSett, lista: d.settimane ?? [] }))
+      .catch(() => {})
+    return () => ctrl.abort()
+  }, [chiaveSett])
+  const sett = settimane?.chiave === chiaveSett ? settimane.lista : null
+  const dataBreve = (d: string) => new Intl.DateTimeFormat(t.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))
 
   const scegli = (s: Scelta) => {
     setScelta({ centroId: s.centro.id, gruppo: s.gruppo.chiave, ora: s.ora })
@@ -155,7 +176,7 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
           </button>
         ))}
       </div>
-      {quando.ripeti && <p className="text-xs text-zinc-500">{t('Per le partite ricorrenti chiedi direttamente al centro.')}</p>}
+
       {statoOra === 'prenotato' && !prenota && <p className="text-xs text-zinc-500">{t('I giocatori vedranno che il campo è già prenotato.')}</p>}
       {statoOra === 'dopo' && <p className="text-xs text-zinc-500">{t('Quando si chiudono le convocazioni ti avviso con il campo consigliato per quanti siete.')}</p>}
 
@@ -183,7 +204,34 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
                       : ` ${t('Annullabile gratis fino all’inizio.')}`}
                   </span>
                 </p>
-              ) : (
+              ) : null}
+              {quando.ripeti && centroScelto && gruppoScelto && (
+                <div className="space-y-1.5 rounded-lg bg-sky-50 p-2.5 text-xs dark:bg-sky-950/40">
+                  <p className="font-bold">
+                    🔁 {t('Prenotazione fissa: le prossime {n} partite', { n: sett?.length ?? '…' })}
+                    {sett?.length ? ` (${t('fino al {data}', { data: dataBreve(sett.at(-1)!.giorno) })})` : ''}
+                  </p>
+                  {sett === null ? (
+                    <p className="text-zinc-500">{t('Controllo le settimane…')}</p>
+                  ) : (
+                    <>
+                      <p>
+                        ✅ {t('{n} libere', { n: sett.filter((x) => x.libero).length })}
+                        {sett.some((x) => !x.libero) && ` · ❌ ${t('{n} da prenotare a parte', { n: sett.filter((x) => !x.libero).length })}`}
+                      </p>
+                      {sett
+                        .filter((x) => !x.libero)
+                        .map((x) => (
+                          <p key={x.giorno} className="text-zinc-600 dark:text-zinc-300">
+                            ❌ {dataBreve(x.giorno)}: {x.motivo === 'occupato' ? t('campo occupato') : x.motivo}
+                          </p>
+                        ))}
+                      <p className="text-zinc-500">{t('Il centro riceve una sola richiesta per tutte. Prima della scadenza ti ricordo di rinnovarla.')}</p>
+                    </>
+                  )}
+                </div>
+              )}
+              {!(centroScelto && gruppoScelto) && (
                 <p className="text-xs font-semibold text-red-700 dark:text-red-400">
                   {centroLiberi ? `👆 ${t('Scegli un campo dall’elenco o un altro orario.')}` : `👆 ${t('Scegli un campo dall’elenco.')}`}
                 </p>

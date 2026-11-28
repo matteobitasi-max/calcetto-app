@@ -79,10 +79,14 @@ async function Dettaglio({ params }: { params: Promise<{ id: string }> }) {
           <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-200">{p.stato === 'rifiutata' ? '❌ Rifiutata' : '❌ Annullata'}</p>
         ) : richiesta ? (
           <div className="mt-3 space-y-2 rounded-xl bg-sky-50 p-3 dark:bg-sky-950/40">
-            <p className="text-sm font-semibold text-sky-900 dark:text-sky-100">📥 Richiesta dall’app: il campo è tenuto finché non rispondi.</p>
+            <p className="text-sm font-semibold text-sky-900 dark:text-sky-100">
+              📥 {p.serie?.startsWith('fissa-') ? 'Prenotazione fissa dall’app (ogni settimana): rispondi una volta per tutte.' : 'Richiesta dall’app: il campo è tenuto finché non rispondi.'}
+            </p>
             <div className="flex gap-2">
               <form action={rispondiRichiesta.bind(null, p._id, true)}>
-                <SubmitButton className="rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700">✅ Conferma</SubmitButton>
+                <SubmitButton className="rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700">
+                  {p.serie?.startsWith('fissa-') ? '✅ Conferma tutta la serie' : '✅ Conferma'}
+                </SubmitButton>
               </form>
               <form action={rispondiRichiesta.bind(null, p._id, false)}>
                 <SubmitButton className="rounded-xl border border-red-300 px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50 dark:text-red-300" confirm="Rifiutare la richiesta? L’organizzatore riceve un avviso e il campo torna libero.">

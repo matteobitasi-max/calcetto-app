@@ -63,7 +63,34 @@ export async function GET(request: Request) {
     esiti.push({ partita: p._id, destinatari: p.mancanti.length, ...r })
   }
   const club = await avvisiScadenzaClub(ora).catch(() => 0)
-  return Response.json({ controllate: partite.length, esiti, chiuse, club })
+  const fisse = await avvisiRinnovoFissa(ora).catch(() => 0)
+  return Response.json({ controllate: partite.length, esiti, chiuse, club, fisse })
+}
+
+// Prenotazione fissa del campo (partite ricorrenti) che scade entro 14 giorni, con la ricorrenza che continua:
+// agli organizzatori della lega l'invito a rinnovarla (una volta per scadenza).
+async function avvisiRinnovoFissa(ora: Date) {
+  const oggi = ora.toISOString().slice(0, 10)
+  const tra14 = new Date(ora.getTime() + 14 * 86_400_000).toISOString().slice(0, 10)
+  const serie = await sanity.fetch<{ _id: string; lega: string; centro: string; fino: string }[]>(
+    `*[_type == "series" && attiva != false && defined(prenotazioneFissa.fino) && prenotazioneFissa.fino >= $oggi && prenotazioneFissa.fino <= $tra14
+      && (!defined(prenotazioneFissa.avvisoRinnovo) || prenotazioneFissa.avvisoRinnovo != prenotazioneFissa.fino)
+      && (!defined(fineData) || fineData > prenotazioneFissa.fino)]{_id, "lega": lega._ref, "centro": prenotazioneFissa.centro, "fino": prenotazioneFissa.fino}`,
+    { oggi, tra14 },
+  )
+  for (const s of serie) {
+    const organizzatori = await sanity.fetch<string[]>(`*[_type == "player" && lega._ref == $l && isAdmin == true && attivo != false]._id`, { l: s.lega })
+    if (organizzatori.length) {
+      await inviaAGiocatori(organizzatori, (t) => ({
+        title: `🔁 ${t('La prenotazione fissa a {centro} scade il {data}', { centro: s.centro, data: t.data(`${s.fino}T12:00:00Z`, { day: 'numeric', month: 'long' }) })}`,
+        body: t('Rinnovala per altri 3 mesi per non perdere il campo.'),
+        url: `/partite/ricorrenti/${s._id}`,
+        tag: `fissa-${s._id}`,
+      })).catch(() => undefined)
+    }
+    await sanity.patch(s._id).set({ 'prenotazioneFissa.avvisoRinnovo': s.fino }).commit()
+  }
+  return serie.length
 }
 
 // Club PRO disdetto che scade entro 7 giorni: un avviso all'allenatore (una volta per scadenza),

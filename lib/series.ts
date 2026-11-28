@@ -29,13 +29,17 @@ export type Series = {
   chiusuraGiorniPrima: number
   chiusuraOra: string
   esclusi?: string[]
+  /** Il campo delle partite della serie: già prenotato fuori, da prenotare, o prenotazione fissa su The Cap. */
+  campoStato?: 'prenotato' | 'dopo' | 'app'
+  /** Prenotazione fissa in un centro su The Cap: i giorni prenotati (le altre settimane sono "da prenotare"). */
+  prenotazioneFissa?: { centroId: string; centro: string; gruppo: string; giorni: string[]; fino: string; avvisoRinnovo?: string }
 }
 
 // Quante settimane in avanti tenere già create le partite.
 const ORIZZONTE_GIORNI = 42
 
 const seriesFields = `_id, "legaId": lega._ref, tipo, attiva, primaData, ora, ogniSettimane, fineData, durataMinuti, luogo, campo, postiDisponibili, postiAutomatici, durataFinestraMinuti, quota, note,
-  aperturaGiorniPrima, aperturaOra, chiusuraGiorniPrima, chiusuraOra, esclusi`
+  aperturaGiorniPrima, aperturaOra, chiusuraGiorniPrima, chiusuraOra, esclusi, campoStato, prenotazioneFissa`
 
 export function getSeries(id: string) {
   return sanity.fetch<Series | null>(`*[_type == "series" && _id == $id][0]{${seriesFields}}`, { id })
@@ -69,6 +73,14 @@ function occurrence(s: Series, day: string) {
     durataFinestraMinuti: s.durataFinestraMinuti ?? 120,
     ...(s.quota != null && { quota: s.quota }),
     ...(s.note && { note: s.note }),
+    // il campo: prenotazione fissa su The Cap (codice gemello della partita), già prenotato, o da prenotare
+    ...(s.campoStato === 'app' && s.prenotazioneFissa?.giorni.includes(day)
+      ? { prenotazione: { _type: 'reference', _ref: `prenotazione-${s._id}-${day}`, _weak: true } }
+      : s.campoStato === 'prenotato'
+        ? { campoPrenotato: true }
+        : s.campoStato
+          ? { campoDaPrenotare: true }
+          : {}),
     stato: 'aperta',
     convocazioni: [],
   }

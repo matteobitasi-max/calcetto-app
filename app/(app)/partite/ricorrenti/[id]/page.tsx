@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { salvaSerie } from '@/app/actions'
+import { annullaPrenotazioneFissa, rinnovaPrenotazioneFissa, salvaSerie } from '@/app/actions'
 import { getUtente, requireIn } from '@/lib/player'
 import { mieiCentri } from '@/lib/preferiti'
-import { contaFutureConRisposte, descriviSerie, getSeries } from '@/lib/series'
+import { contaFutureConRisposte, descriviSerie, getSeries, type Series } from '@/lib/series'
+import type { T } from '@/lib/i18n'
 import { ActionForm } from '@/components/action-form'
 import { PostiInput } from '@/components/posti-input'
 import { MAX_ALLENAMENTO } from '@/lib/limiti'
@@ -37,6 +38,7 @@ async function Form({ params }: { params: Promise<{ id: string }> }) {
   const [usati, preferiti] = await Promise.all([campiUsati(serie.legaId).catch(() => []), utente ? mieiCentri(utente.id).catch(() => []) : []])
 
   return (
+    <>
     <ActionForm action={salvaSerie.bind(null, serie._id)} className="space-y-4">
       <Card className="space-y-4">
         <p className="text-sm font-medium capitalize">{descriviSerie(serie, t).quando}</p>
@@ -111,5 +113,41 @@ async function Form({ params }: { params: Promise<{ id: string }> }) {
         {t('Salva')}
       </SubmitButton>
     </ActionForm>
+    <PrenotazioneFissa serie={serie} t={t} />
+    </>
+  )
+}
+
+// La prenotazione fissa del campo su The Cap: fino a quando, quante settimane; rinnova o annulla.
+async function PrenotazioneFissa({ serie, t }: { serie: Series; t: T }) {
+  const f = serie.prenotazioneFissa
+  if (!f && serie.campoStato !== 'prenotato' && serie.campoStato !== 'dopo') return null
+  const data = (d: string) => t.data(`${d}T12:00:00Z`, { day: 'numeric', month: 'long' })
+  return (
+    <Card className="mt-4 space-y-3">
+      <h2 className="font-semibold">🏟️ {t('Il campo')}</h2>
+      {f ? (
+        <>
+          <p className="text-sm">
+            🔁 {t('Prenotazione fissa a {centro} fino al {data}', { centro: f.centro, data: data(f.fino) })}
+            <span className="block text-xs text-zinc-500">
+              {t('{n} partite prenotate; le settimane saltate sono “campo da prenotare”.', { n: f.giorni.length })}
+            </span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <ActionForm action={rinnovaPrenotazioneFissa.bind(null, serie._id)}>
+              <SubmitButton className={buttonClass('primary')}>{t('Rinnova per altri 3 mesi')}</SubmitButton>
+            </ActionForm>
+            <ActionForm action={annullaPrenotazioneFissa.bind(null, serie._id)}>
+              <SubmitButton className={buttonClass('danger')} confirm={t('Annullare la prenotazione fissa? Le settimane future tornano libere al centro (tranne quelle oltre il termine di annullamento).')}>
+                {t('Annulla prenotazione fissa')}
+              </SubmitButton>
+            </ActionForm>
+          </div>
+        </>
+      ) : (
+        <p className="text-sm text-zinc-500">{serie.campoStato === 'prenotato' ? `✅ ${t('Campo già prenotato')}` : `⏳ ${t('Campo da prenotare: ti ricordo a ogni chiusura delle convocazioni.')}`}</p>
+      )}
+    </Card>
   )
 }
