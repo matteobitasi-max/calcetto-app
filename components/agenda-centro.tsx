@@ -1,7 +1,8 @@
 import Link from 'next/link'
-import { annullaPrenotazione, rispondiRichiesta, segnaPagato } from '@/app/centro-actions'
+import { annullaPrenotazione, rispondiRichiesta } from '@/app/centro-actions'
+import { IncassoRapido } from './incasso-rapido'
 import { SubmitButton } from './submit-button'
-import { NOME_METODO, type CampoCentro, type Prenotazione } from '@/lib/centro'
+import { NOME_METODO, type CampoCentro, type Metodo, type Prenotazione } from '@/lib/centro'
 import { isoToRomeLocal } from '@/lib/dates'
 
 // Il giorno sul telefono: le prenotazioni in ordine di orario, ognuna con le azioni a un tocco
@@ -20,10 +21,28 @@ export function numeroWhatsApp(telefono?: string) {
   return cifre.length >= 8 ? cifre : null
 }
 
-export function Agenda({ prenotazioni, campi, centro, giorno, oggi, adesso }: { prenotazioni: Prenotazione[]; campi: CampoCentro[]; centro: string; giorno: string; oggi: string; adesso: number }) {
+export function Agenda({
+  prenotazioni,
+  campi,
+  centro,
+  giorno,
+  oggi,
+  adesso,
+  abituale,
+}: {
+  prenotazioni: Prenotazione[]
+  campi: CampoCentro[]
+  centro: string
+  giorno: string
+  oggi: string
+  adesso: number
+  abituale: Metodo
+}) {
   const nomeCampo = new Map(campi.map((c) => [c._key, c.nome]))
   const quando = giorno === oggi ? 'oggi' : giorno === new Date(Date.parse(`${oggi}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) ? 'domani' : `il ${Number(giorno.slice(8))}/${Number(giorno.slice(5, 7))}`
-  const lista = [...prenotazioni].sort((a, b) => a.inizio.localeCompare(b.inizio))
+  // prima le partite finite e non ancora pagate (il momento di incassare), poi tutte in ordine di orario
+  const daIncassareOra = (p: Prenotazione) => p.stato === 'confermata' && !p.pagato && Date.parse(p.fine) <= adesso
+  const lista = [...prenotazioni].sort((a, b) => Number(daIncassareOra(b)) - Number(daIncassareOra(a)) || a.inizio.localeCompare(b.inizio))
 
   if (!lista.length) {
     return (
@@ -47,7 +66,13 @@ export function Agenda({ prenotazioni, campi, centro, giorno, oggi, adesso }: { 
           <li
             key={p._id}
             className={`overflow-hidden rounded-2xl border bg-white dark:bg-zinc-900 ${
-              richiesta ? 'border-2 border-dashed border-sky-500' : p.pagato ? 'border-green-300 dark:border-green-900' : 'border-stone-200 dark:border-zinc-800'
+              richiesta
+                ? 'border-2 border-dashed border-sky-500'
+                : p.pagato
+                  ? 'border-green-300 dark:border-green-900'
+                  : daIncassareOra(p)
+                    ? 'border-2 border-amber-400'
+                    : 'border-stone-200 dark:border-zinc-800'
             }`}
           >
             <Link href={`/centro/prenotazione/${p._id}`} className="flex items-start gap-3 p-3 text-stone-900 dark:text-zinc-100">
@@ -76,7 +101,15 @@ export function Agenda({ prenotazioni, campi, centro, giorno, oggi, adesso }: { 
                       : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
                 }`}
               >
-                {richiesta ? 'Da confermare' : p.pagato ? `✓ ${NOME_METODO[p.pagato.metodo].split(' ').slice(1).join(' ')}` : 'Da incassare'}
+                {richiesta
+                  ? 'Da confermare'
+                  : p.pagato
+                    ? `✓ ${NOME_METODO[p.pagato.metodo].split(' ').slice(1).join(' ')}`
+                    : daIncassareOra(p)
+                      ? '⏰ Da incassare'
+                      : p.incassi?.length
+                        ? 'Parziale'
+                        : 'Da incassare'}
               </span>
             </Link>
 
@@ -112,18 +145,9 @@ export function Agenda({ prenotazioni, campi, centro, giorno, oggi, adesso }: { 
                     </a>
                   )}
                   {!p.pagato && (
-                    <details className="group flex-1">
-                      <summary className="cursor-pointer list-none rounded-xl bg-amber-100 px-3 py-2 text-center font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-100 [&::-webkit-details-marker]:hidden">
-                        💶 Incassa
-                      </summary>
-                      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                        {(['contanti', 'pos', 'satispay'] as const).map((m) => (
-                          <form key={m} action={segnaPagato.bind(null, p._id, m)}>
-                            <SubmitButton className="w-full rounded-lg border border-green-600 py-2 text-xs font-bold text-green-800 dark:text-green-300">{NOME_METODO[m]}</SubmitButton>
-                          </form>
-                        ))}
-                      </div>
-                    </details>
+                    <div className="min-w-0 flex-1">
+                      <IncassoRapido p={p} abituale={abituale} compatto />
+                    </div>
                   )}
                   {!passata && (
                     <form action={annullaPrenotazione.bind(null, p._id, false)} className="ml-auto">

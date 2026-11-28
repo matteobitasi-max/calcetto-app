@@ -1,8 +1,7 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { METODI, NOME_METODO, daIncassare, incassati, requireCentro, type Prenotazione } from '@/lib/centro'
-import { segnaPagato } from '@/app/centro-actions'
-import { SubmitButton } from '@/components/submit-button'
+import { NOME_METODO, cassa, conIncassiTra, daIncassare, metodoAbituale, requireCentro, residuo, type Prenotazione } from '@/lib/centro'
+import { IncassoRapido } from '@/components/incasso-rapido'
 import { Loading } from '@/components/ui'
 import { romeLocalToISO } from '@/lib/dates'
 
@@ -31,12 +30,19 @@ async function Pagamenti({ searchParams }: { searchParams: Promise<Record<string
   const mese = typeof m === 'string' && /^\d{4}-\d{2}$/.test(m) ? m : meseDi(new Date())
   const [aperti, presi] = await Promise.all([
     daIncassare(centro._id),
-    incassati(centro._id, romeLocalToISO(`${mese}-01T00:00`), romeLocalToISO(`${spostaMese(mese, 1)}-01T00:00`)),
+    conIncassiTra(centro._id, romeLocalToISO(`${mese}-01T00:00`), romeLocalToISO(`${spostaMese(mese, 1)}-01T00:00`)),
   ])
   const campo = new Map(centro.campi.map((c) => [c._key, c.nome]))
-  const totaleAperti = aperti.reduce((s, p) => s + (p.prezzo ?? 0), 0)
-  const totalePresi = presi.reduce((s, p) => s + (p.prezzo ?? 0), 0)
-  const perMetodo = METODI.map((x) => ({ m: x, tot: presi.filter((p) => p.pagato?.metodo === x).reduce((s, p) => s + (p.prezzo ?? 0), 0) })).filter((x) => x.tot > 0)
+  const totaleAperti = aperti.reduce((s, p) => s + residuo(p), 0)
+  const abituale = metodoAbituale(centro)
+  // la cassa di oggi: quanto è entrato oggi, per metodo (per controllare i contanti nel cassetto a fine giornata)
+  const oggi = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date())
+  const [daOggi, aOggi] = [romeLocalToISO(`${oggi}T00:00`), romeLocalToISO(`${oggi}T23:59`)]
+  const cassaOggi = cassa(await conIncassiTra(centro._id, daOggi, aOggi), daOggi, aOggi)
+  // gli incassi del mese (anche parziali), per metodo
+  const [daMese, aMese] = [romeLocalToISO(`${mese}-01T00:00`), romeLocalToISO(`${spostaMese(mese, 1)}-01T00:00`)]
+  const perMetodo = cassa(presi, daMese, aMese).map((x) => ({ m: x.metodo, tot: x.totale }))
+  const totalePresi = perMetodo.reduce((s, x) => s + x.tot, 0)
   const titoloMese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${mese}-15T12:00:00Z`))
 
   const riga = (p: Prenotazione, azioni: boolean) => (
@@ -48,16 +54,13 @@ async function Pagamenti({ searchParams }: { searchParams: Promise<Record<string
           {p.pagato && ` · ${NOME_METODO[p.pagato.metodo]}`}
         </p>
       </Link>
-      <span className="font-bold tabular-nums">{euro(p.prezzo ?? 0)}</span>
+      <span className="text-right font-bold tabular-nums">
+        {azioni ? euro(residuo(p)) : euro(p.prezzo ?? 0)}
+        {azioni && p.incassi?.length ? <span className="block text-[11px] font-medium text-stone-500">su {euro(p.prezzo ?? 0)}</span> : null}
+      </span>
       {azioni && (
-        <span className="flex w-full gap-1.5 sm:w-auto">
-          {METODI.slice(0, 3).map((x) => (
-            <form key={x} action={segnaPagato.bind(null, p._id, x)} className="flex-1 sm:flex-none">
-              <SubmitButton className="w-full rounded-lg border border-green-600 px-2 py-1 text-xs font-semibold text-green-800 hover:bg-green-50 dark:text-green-300 dark:hover:bg-green-950">
-                {NOME_METODO[x]}
-              </SubmitButton>
-            </form>
-          ))}
+        <span className="w-full sm:w-72">
+          <IncassoRapido p={p} abituale={abituale} />
         </span>
       )}
     </li>
@@ -65,6 +68,24 @@ async function Pagamenti({ searchParams }: { searchParams: Promise<Record<string
 
   return (
     <div className="space-y-6">
+      <section className="space-y-2 rounded-2xl border border-green-300 bg-green-50 p-4 dark:border-green-900 dark:bg-green-950/40">
+        <div className="flex items-end justify-between gap-2">
+          <h2 className="text-lg font-extrabold">🧾 Cassa di oggi</h2>
+          <p className="text-lg font-black tabular-nums text-green-700 dark:text-green-400">{euro(cassaOggi.reduce((s, x) => s + x.totale, 0))}</p>
+        </div>
+        {cassaOggi.length === 0 ? (
+          <p className="text-sm text-stone-500">Ancora nessun incasso oggi.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {cassaOggi.map((x) => (
+              <span key={x.metodo} className="rounded-full bg-white px-3 py-1 text-sm font-semibold shadow-sm dark:bg-zinc-900">
+                {NOME_METODO[x.metodo]} · {euro(x.totale)}
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section className="space-y-2">
         <div className="flex items-end justify-between gap-2">
           <h1 className="text-xl font-extrabold">Da incassare</h1>

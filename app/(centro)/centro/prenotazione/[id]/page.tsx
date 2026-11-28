@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { METODI, NOME_METODO, campiAttivi, getPrenotazione, requireCentro } from '@/lib/centro'
+import { NOME_METODO, campiAttivi, getPrenotazione, metodoAbituale, requireCentro } from '@/lib/centro'
+import { IncassoRapido } from '@/components/incasso-rapido'
 import { sanity } from '@/lib/sanity'
 import { ActionForm } from '@/components/action-form'
-import { annullaPrenotazione, rispondiRichiesta, salvaPrenotazione, segnaPagato, spostaSuCampo, togliPagamento } from '@/app/centro-actions'
+import { annullaPrenotazione, rispondiRichiesta, salvaPrenotazione, spostaSuCampo, togliPagamento } from '@/app/centro-actions'
 import { PrenotazioneForm } from '@/components/prenotazione-form'
 import { SubmitButton } from '@/components/submit-button'
 import { Loading, inputClass } from '@/components/ui'
@@ -115,18 +116,19 @@ async function Dettaglio({ params }: { params: Promise<{ id: string }> }) {
             </form>
           </div>
         ) : (
-          <div className="mt-3 space-y-2">
-            <p className="text-sm font-semibold">Incassa</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {METODI.map((m) => (
-                <form key={m} action={segnaPagato.bind(null, p._id, m)}>
-                  <SubmitButton className="w-full rounded-xl border border-green-600 bg-green-50 px-3 py-2 text-sm font-semibold text-green-900 hover:bg-green-100 dark:bg-green-950 dark:text-green-100">
-                    {NOME_METODO[m]}
-                  </SubmitButton>
-                </form>
-              ))}
-            </div>
+          <div className="mt-3">
+            <IncassoRapido p={p} abituale={metodoAbituale(centro)} />
           </div>
+        )}
+        {/* gli incassi (anche parziali) */}
+        {(p.incassi?.length ?? 0) > 0 && (
+          <ul className="mt-2 space-y-0.5 text-xs text-stone-500">
+            {p.incassi!.map((x) => (
+              <li key={x._key}>
+                ✓ {x.importo} € · {NOME_METODO[x.metodo]} · {new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(x.il))}
+              </li>
+            ))}
+          </ul>
         )}
         {p.nota && <p className="mt-3 whitespace-pre-line text-sm text-stone-600 dark:text-zinc-300">{p.nota}</p>}
         {p.preferenza === 'dentro' && !annullata && !campo?.coperto && (

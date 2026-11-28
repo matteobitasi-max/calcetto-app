@@ -14,7 +14,7 @@ import { VERSIONE_TERMINI } from '@/lib/consensi'
 import { inviaAUtenti } from '@/lib/push'
 import { inviaTelegram } from '@/lib/telegram'
 import { GIORNI_SETTIMANA, festivitaItaliane, orarioDel, type OrarioGiorno } from '@/lib/orari-centro'
-import { METODI, MODI_APP, OCCUPANO, ORE_ANNULLAMENTO, TIPI_CAMPO, getMioCentro, minuti, prezzoPer, requireCentro, type CampoCentro, type Metodo, type ModoApp, type TipoCampo } from '@/lib/centro'
+import { METODI, MODI_APP, OCCUPANO, ORE_ANNULLAMENTO, TIPI_CAMPO, getMioCentro, minuti, prezzoPer, requireCentro, type CampoCentro, type Metodo, type ModoApp, type Prenotazione, type TipoCampo, metodoAbituale, residuo } from '@/lib/centro'
 import type { FormState } from './actions'
 import { COOKIE_MODO, type Modo } from '@/lib/modo'
 
@@ -430,23 +430,63 @@ export async function salvaPagamentoCentro(_prev: FormState, fd: FormData): Prom
   const contanti = fd.get('contanti') === 'on'
   const pos = fd.get('pos') === 'on'
   if (!contanti && !pos && !satispay) return { error: 'Scegli almeno un modo di pagamento.' }
+  const abituale = str(fd, 'abituale') as Metodo
   await sanity
     .patch(centro._id)
-    .set({ pagamento: { contanti, pos, ...(satispay && { satispay }) } })
+    .set({ pagamento: { contanti, pos, ...(satispay && { satispay }), ...(METODI.includes(abituale) && { abituale }) } })
     .commit()
   revalidatePath('/centro', 'layout')
 }
 
+// Incassa quello che manca (tutto, o il resto dopo un incasso parziale) con un metodo: la prenotazione è pagata.
 export async function segnaPagato(id: string, metodo: Metodo) {
   if (!METODI.includes(metodo)) throw new Error('Metodo non valido')
   await miaPrenotazione(id)
-  await sanity.patch(id).set({ pagato: { metodo, il: new Date().toISOString() } }).commit()
+  const p = await sanity.fetch<Pick<Prenotazione, 'prezzo' | 'incassi' | 'pagato'> | null>(`*[_id == $id][0]{prezzo, incassi, pagato}`, { id })
+  if (!p || p.pagato) return
+  const ora = new Date().toISOString()
+  const manca = residuo(p)
+  await sanity
+    .patch(id)
+    .set({
+      pagato: { metodo, il: ora },
+      ...(manca > 0 && { incassi: [...(p.incassi ?? []), { _key: randomUUID(), importo: manca, metodo, il: ora }] }),
+    })
+    .commit()
+  revalidatePath('/centro', 'layout')
+}
+
+// "✓ Pagato" con un tocco: il metodo abituale del centro.
+export async function pagatoVeloce(id: string) {
+  const centro = await requireCentro()
+  await segnaPagato(id, metodoAbituale(centro))
+}
+
+// Un incasso parziale (es. 40 € in contanti su 70): la prenotazione resta da incassare per il resto; quando gli
+// incassi arrivano al prezzo è pagata.
+export async function incassaParziale(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  await miaPrenotazione(id)
+  const metodo = str(fd, 'metodo') as Metodo
+  const importo = Number(str(fd, 'importo').replace(',', '.'))
+  if (!METODI.includes(metodo)) return { error: 'Scegli come ha pagato.' }
+  const p = await sanity.fetch<Pick<Prenotazione, 'prezzo' | 'incassi' | 'pagato'> | null>(`*[_id == $id][0]{prezzo, incassi, pagato}`, { id })
+  if (!p || p.pagato) return { error: 'È già pagata.' }
+  const manca = residuo(p)
+  if (!Number.isFinite(importo) || importo <= 0) return { error: 'Scrivi quanto ha pagato.' }
+  if (importo > manca + 0.001) return { error: `Mancano solo ${manca} €.` }
+  const ora = new Date().toISOString()
+  const incassi = [...(p.incassi ?? []), { _key: randomUUID(), importo: Math.round(importo * 100) / 100, metodo, il: ora }]
+  const completo = importo >= manca - 0.001
+  await sanity
+    .patch(id)
+    .set({ incassi, ...(completo && { pagato: { metodo, il: ora } }) })
+    .commit()
   revalidatePath('/centro', 'layout')
 }
 
 export async function togliPagamento(id: string) {
   await miaPrenotazione(id)
-  await sanity.patch(id).unset(['pagato']).commit()
+  await sanity.patch(id).unset(['pagato', 'incassi']).commit()
   revalidatePath('/centro', 'layout')
 }
 

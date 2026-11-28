@@ -18,6 +18,7 @@ export const METODI = ['contanti', 'pos', 'satispay', 'bonifico'] as const
 export type Metodo = (typeof METODI)[number]
 export const NOME_METODO: Record<Metodo, string> = { contanti: '💶 Contanti', pos: '💳 POS', satispay: '📱 Satispay', bonifico: '🏦 Bonifico' }
 export const DURATE = [60, 90, 120] as const
+export type Incasso = { _key: string; importo: number; metodo: Metodo; il: string }
 
 export type CampoCentro = { _key: string; nome: string; tipo: TipoCampo; coperto?: boolean; prezzoOra: number; attivo?: boolean }
 export type Centro = {
@@ -36,8 +37,9 @@ export type Centro = {
   gestori: string[]
   /** Prenotazioni dall'app dei giocatori: confermate subito, da approvare (predefinito) o spente. */
   prenotazioniApp: ModoApp
-  /** Come si paga in struttura (lo vede chi prenota dall'app). Satispay: il link del centro. */
-  pagamento?: { contanti?: boolean; pos?: boolean; satispay?: string }
+  /** Come si paga in struttura (lo vede chi prenota dall'app). Satispay: il link del centro. `abituale`: il
+   * metodo usato dal pulsante "✓ Pagato" (un tocco). */
+  pagamento?: { contanti?: boolean; pos?: boolean; satispay?: string; abituale?: Metodo }
   /** Dall'app si prenota solo a ore intere (20:00, 21:00), non alle mezze (20:30). */
   soloOreIntere?: boolean
   /** Annullamento gratuito dall'app fino a tante ore prima (0 = sempre). Dopo, l'organizzatore deve chiamare il centro. */
@@ -72,6 +74,8 @@ export type Prenotazione = {
   /** "richiesta": arrivata dall'app, il centro deve confermarla (intanto il campo è tenuto). */
   stato: 'confermata' | 'richiesta' | 'annullata' | 'rifiutata'
   pagato?: { metodo: Metodo; il: string }
+  /** Gli incassi (anche parziali): pagata quando arrivano al prezzo. */
+  incassi?: Incasso[]
   serie?: string
   /** Prenotata dall'app: la lega, la partita e l'organizzatore (la sua scheda nella lega). */
   lega?: string
@@ -100,7 +104,7 @@ export const OCCUPANO = '["confermata", "richiesta"]'
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
   orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, pagamento, motivoRifiuto, ragioneSociale, piva, google, telegram`
-const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, "serie": serie,
+const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, incassi, "serie": serie,
   "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email, preferenza`
 
 // Il centro che gestisco (il primo, se ne gestissi più d'uno).
@@ -194,7 +198,7 @@ export function numeriMese(centro: Centro, mese: string, prenotazioni: Prenotazi
   const durata = (p: Prenotazione) => (Date.parse(p.fine) - Date.parse(p.inizio)) / 3_600_000
   const ore = prenotazioni.reduce((s, p) => s + durata(p), 0)
   const valore = prenotazioni.reduce((s, p) => s + (p.prezzo ?? 0), 0)
-  const pagato = prenotazioni.filter((p) => p.pagato).reduce((s, p) => s + (p.prezzo ?? 0), 0)
+  const pagato = prenotazioni.reduce((s, p) => s + incassato(p), 0)
   const perCampo = campi.map((c) => {
     const sue = prenotazioni.filter((p) => p.campo === c._key)
     const oreCampo = sue.reduce((s, p) => s + durata(p), 0)
@@ -308,9 +312,37 @@ export function clientiDa(righe: RigaCliente[], adesso = Date.now()) {
       continue
     }
     c.prenotazioni++
-    c.spesa += p.pagato ? (p.prezzo ?? 0) : 0
-    if (!p.pagato) c.daIncassare += p.prezzo ?? 0
+    c.spesa += incassato(p)
+    c.daIncassare += residuo(p)
     if (!c.ultima || p.inizio > c.ultima) c.ultima = p.inizio
   }
   return [...per.values()]
+}
+
+// ---------- Incassi ----------
+
+// Quanto è già stato incassato (gli incassi, o tutto il prezzo per le prenotazioni pagate prima degli incassi parziali).
+export const incassato = (p: Pick<Prenotazione, 'incassi' | 'pagato' | 'prezzo'>) =>
+  p.incassi?.length ? p.incassi.reduce((s, x) => s + x.importo, 0) : p.pagato ? (p.prezzo ?? 0) : 0
+export const residuo = (p: Pick<Prenotazione, 'incassi' | 'pagato' | 'prezzo'>) => (p.pagato ? 0 : Math.max(0, Math.round(((p.prezzo ?? 0) - incassato(p)) * 100) / 100))
+
+// Il metodo del pulsante "✓ Pagato": quello scelto dal centro, altrimenti POS se lo accetta, altrimenti contanti.
+export const metodoAbituale = (c: Pick<Centro, 'pagamento'>): Metodo => c.pagamento?.abituale ?? (c.pagamento?.pos !== false ? 'pos' : 'contanti')
+
+// Le prenotazioni con incassi (o pagate) in un periodo, per la cassa del giorno.
+export function conIncassiTra(centroId: string, da: string, a: string) {
+  return sanity.fetch<Prenotazione[]>(
+    `*[_type == "prenotazione" && centro._ref == $c && ((defined(pagato) && pagato.il >= $da && pagato.il < $a) || count(incassi[il >= $da && il < $a]) > 0)]{${prenotazioneFields}}`,
+    { c: centroId, da, a },
+  )
+}
+
+// La cassa di un periodo per metodo: gli incassi fatti in quel periodo.
+export function cassa(righe: Prenotazione[], da: string, a: string) {
+  const per = new Map<Metodo, number>()
+  for (const p of righe) {
+    const lista = p.incassi?.length ? p.incassi : p.pagato ? [{ importo: p.prezzo ?? 0, metodo: p.pagato.metodo, il: p.pagato.il }] : []
+    for (const x of lista) if (x.il >= da && x.il < a) per.set(x.metodo, (per.get(x.metodo) ?? 0) + x.importo)
+  }
+  return METODI.map((m) => ({ metodo: m, totale: Math.round((per.get(m) ?? 0) * 100) / 100 })).filter((x) => x.totale > 0)
 }

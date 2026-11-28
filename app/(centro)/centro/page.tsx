@@ -6,7 +6,7 @@ import { ColonnaSlot, PannelloSelezione } from '@/components/planning-selezione'
 import { Agenda } from '@/components/agenda-centro'
 import { ScorriGiorni } from '@/components/scorri-giorni'
 import { SubmitButton } from '@/components/submit-button'
-import { blocchiTra, campiAttivi, giornoISO, oreAperte, orarioDel, richiesteInAttesa, hhmm, minuti, oggiRoma, prenotazioniTra, requireCentro, type CampoCentro, type Prenotazione } from '@/lib/centro'
+import { blocchiTra, campiAttivi, giornoISO, incassato as incassoDi, metodoAbituale, oreAperte, orarioDel, richiesteInAttesa, hhmm, minuti, oggiRoma, prenotazioniTra, requireCentro, type CampoCentro, type Prenotazione } from '@/lib/centro'
 import { Loading } from '@/components/ui'
 
 // La pagina principale del gestionale: il planning di un giorno, con i campi in colonna e le ore in riga.
@@ -66,7 +66,7 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
   const ore = confermate.reduce((s, p) => s + (Date.parse(p.fine) - Date.parse(p.inizio)) / 3_600_000, 0)
   const disponibili = Array.from({ length: giorniVista }, (_, i) => oreAperte(centro, addDays(inizio, i))).reduce((x, o) => x + o, 0) * campi.length
   const valore = confermate.reduce((s, p) => s + (p.prezzo ?? 0), 0)
-  const incassato = confermate.filter((p) => p.pagato).reduce((s, p) => s + (p.prezzo ?? 0), 0)
+  const incassato = confermate.reduce((s, p) => s + incassoDi(p), 0)
   const [richiesteTutte, blocchi] = await Promise.all([richiesteInAttesa(centro._id), vista === 'giorno' ? blocchiTra(centro._id, da, a) : Promise.resolve([])])
 
   // le richieste di una prenotazione fissa (una per settimana) in una riga sola, con quante settimane sono
@@ -220,7 +220,7 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
         {griglia !== '1' && (
           <div className="space-y-2 lg:hidden">
             <ScorriGiorni prima={link({ giorno: sposta(-1) })} dopo={link({ giorno: sposta(1) })}>
-              <Agenda prenotazioni={prenotazioni} campi={campi} centro={centro.nome} giorno={giorno} oggi={oggi} adesso={new Date().getTime()} />
+              <Agenda prenotazioni={prenotazioni} campi={campi} centro={centro.nome} giorno={giorno} oggi={oggi} adesso={new Date().getTime()} abituale={metodoAbituale(centro)} />
             </ScorriGiorni>
             <Link href={`${link({})}&griglia=1`} className="block text-center text-sm font-semibold text-orange-700 dark:text-orange-400">
               ▦ Planning del giorno

@@ -4,7 +4,7 @@ import { NotificheToggle } from '@/components/notifiche-toggle'
 import { codiceCollegamento, telegramAttivo, usernameBot } from '@/lib/telegram'
 import { EditorCampi, EditorOrari } from '@/components/editor-centro'
 import { settimanaCompleta } from '@/lib/orari-centro'
-import { MODI_APP, ORE_ANNULLAMENTO, campiAttivi, oggiRoma, requireCentro } from '@/lib/centro'
+import { METODI, MODI_APP, NOME_METODO, ORE_ANNULLAMENTO, campiAttivi, metodoAbituale, oggiRoma, requireCentro } from '@/lib/centro'
 import { ricercaCampiAttiva } from '@/lib/google-maps'
 import { ActionForm } from '@/components/action-form'
 import { CampoInput } from '@/components/campo-input'
@@ -187,6 +187,15 @@ async function Impostazioni() {
             <input type="checkbox" name="pos" defaultChecked={centro.pagamento?.pos !== false} /> 💳 POS (carta)
           </label>
         </div>
+        <Field label="✓ Il pulsante “Pagato” usa (un tocco)">
+          <select name="abituale" defaultValue={metodoAbituale(centro)} className={inputClass}>
+            {METODI.map((m) => (
+              <option key={m} value={m}>
+                {NOME_METODO[m]}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label="📱 Link Satispay del centro (facoltativo)">
           <input name="satispay" type="url" defaultValue={centro.pagamento?.satispay} placeholder="https://web.satispay.com/app/match/link/…" className={inputClass} />
         </Field>
