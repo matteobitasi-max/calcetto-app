@@ -17,7 +17,7 @@ export function PrenotazioneForm({
   centro: Centro
   action: (prev: FormState, fd: FormData) => Promise<FormState>
   p?: Prenotazione
-  iniziale?: { giorno?: string; campo?: string; ora?: string }
+  iniziale?: { giorno?: string; campo?: string; ora?: string; cliente?: string; telefono?: string; email?: string }
 }) {
   const campi = campiAttivi(centro)
   const inizio = p ? isoToRomeLocal(p.inizio) : null
@@ -35,7 +35,7 @@ export function PrenotazioneForm({
           </select>
         </Field>
         <Field label="Chi prenota">
-          <input name="cliente" required maxLength={80} defaultValue={p?.cliente} placeholder="Es. Squadra di Marco, ASD Esempio…" className={inputClass} />
+          <input name="cliente" required maxLength={80} defaultValue={p?.cliente ?? iniziale?.cliente} placeholder="Es. Squadra di Marco, ASD Esempio…" className={inputClass} />
         </Field>
         <Field label="Giorno">
           <input name="giorno" type="date" required defaultValue={inizio?.slice(0, 10) ?? iniziale?.giorno} className={inputClass} />
@@ -55,10 +55,10 @@ export function PrenotazioneForm({
           </Field>
         </div>
         <Field label="Email (facoltativa: se è su The Cap, si collega alla sua partita)">
-          <input name="email" type="email" maxLength={120} defaultValue={p?.email} placeholder="giocatore@email.it" className={inputClass} />
+          <input name="email" type="email" maxLength={120} defaultValue={p?.email ?? iniziale?.email} placeholder="giocatore@email.it" className={inputClass} />
         </Field>
         <Field label="Telefono (facoltativo)">
-          <input name="telefono" type="tel" maxLength={30} defaultValue={p?.telefono} className={inputClass} />
+          <input name="telefono" type="tel" maxLength={30} defaultValue={p?.telefono ?? iniziale?.telefono} className={inputClass} />
         </Field>
         <Field label="Prezzo € (vuoto = prezzo del campo)">
           <input name="prezzo" inputMode="decimal" defaultValue={p ? String(p.prezzo) : ''} placeholder="automatico" className={inputClass} />

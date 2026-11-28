@@ -238,3 +238,79 @@ export function modiPagamento(p?: Centro['pagamento']) {
   const l = [...(p?.contanti !== false ? ['contanti'] : []), ...(p?.pos !== false ? ['POS'] : []), ...(p?.satispay ? ['Satispay'] : [])]
   return l.length ? l : ['in struttura']
 }
+
+// ---------- Clienti ----------
+
+// I clienti del centro, ricavati dalle prenotazioni. Lo stesso cliente si riconosce dall'email, poi dal telefono,
+// poi dalla lega (prenotazioni dall'app), infine dal nome.
+export type Cliente = {
+  chiave: string
+  nome: string
+  telefono?: string
+  email?: string
+  lega?: string
+  prenotazioni: number
+  future: number
+  annullate: number
+  dallApp: number
+  spesa: number
+  daIncassare: number
+  prima: string
+  ultima?: string
+  prossima?: string
+  coperto: boolean
+}
+
+type RigaCliente = Prenotazione & { legaId?: string }
+
+const chiaveCliente = (p: RigaCliente) => {
+  if (p.email) return `e:${p.email.toLowerCase()}`
+  const tel = p.telefono?.replace(/\D/g, '').replace(/^(00)?39(?=3)/, '')
+  if (tel && tel.length >= 6) return `t:${tel}`
+  if (p.legaId) return `l:${p.legaId}`
+  return `n:${p.cliente.trim().toLowerCase()}`
+}
+export const codiceCliente = (chiave: string) => Buffer.from(chiave).toString('base64url')
+export const chiaveDaCodice = (codice: string) => Buffer.from(codice, 'base64url').toString()
+
+export async function prenotazioniCentroTutte(centroId: string) {
+  return sanity.fetch<RigaCliente[]>(
+    `*[_type == "prenotazione" && centro._ref == $c] | order(inizio desc)[0...5000]{${prenotazioneFields}, "legaId": lega._ref}`,
+    { c: centroId },
+  )
+}
+
+export function clientiDa(righe: RigaCliente[], adesso = Date.now()) {
+  const per = new Map<string, Cliente & { righe: RigaCliente[] }>()
+  for (const p of righe) {
+    const k = chiaveCliente(p)
+    const c =
+      per.get(k) ??
+      per
+        .set(k, { chiave: k, nome: p.cliente, prenotazioni: 0, future: 0, annullate: 0, dallApp: 0, spesa: 0, daIncassare: 0, prima: p.inizio, coperto: false, righe: [] })
+        .get(k)!
+    c.righe.push(p)
+    // il nome, il telefono e l'email più recenti (le righe arrivano dalla più recente)
+    c.telefono ??= p.telefono
+    c.email ??= p.email
+    c.lega ??= p.lega
+    if (p.inizio < c.prima) c.prima = p.inizio
+    if (p.stato === 'annullata' || p.stato === 'rifiutata') {
+      c.annullate++
+      continue
+    }
+    if (p.stato !== 'confermata') continue
+    if (p.matchId) c.dallApp++
+    if (p.preferenza === 'dentro') c.coperto = true
+    if (Date.parse(p.inizio) >= adesso) {
+      c.future++
+      if (!c.prossima || p.inizio < c.prossima) c.prossima = p.inizio
+      continue
+    }
+    c.prenotazioni++
+    c.spesa += p.pagato ? (p.prezzo ?? 0) : 0
+    if (!p.pagato) c.daIncassare += p.prezzo ?? 0
+    if (!c.ultima || p.inizio > c.ultima) c.ultima = p.inizio
+  }
+  return [...per.values()]
+}

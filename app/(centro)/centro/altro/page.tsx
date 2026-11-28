@@ -7,6 +7,9 @@ export default function AltroPage() {
   return (
     <div className="mx-auto max-w-md space-y-2">
       <h1 className="pb-1 text-xl font-extrabold">Altro</h1>
+      <Link href="/centro/clienti" className={voce}>
+        👥 Clienti <span className="text-stone-400">›</span>
+      </Link>
       <Link href="/centro/statistiche" className={voce}>
         📊 Statistiche <span className="text-stone-400">›</span>
       </Link>

@@ -22,7 +22,7 @@ async function Nuova({ searchParams }: { searchParams: Promise<Record<string, st
         ‹ Calendario
       </Link>
       <h1 className="text-xl font-extrabold">Nuova prenotazione</h1>
-      <PrenotazioneForm centro={centro} action={salvaPrenotazione.bind(null, null)} iniziale={{ giorno: s('giorno'), campo: s('campo'), ora: s('ora') }} />
+      <PrenotazioneForm centro={centro} action={salvaPrenotazione.bind(null, null)} iniziale={{ giorno: s('giorno'), campo: s('campo'), ora: s('ora'), cliente: s('cliente'), telefono: s('telefono'), email: s('email') }} />
     </div>
   )
 }
