@@ -383,6 +383,13 @@ export async function salvaAnnullamento(ore: number) {
   revalidatePath('/centro', 'layout')
 }
 
+// Dall'app si prenota solo a ore intere (20:00, 21:00) o anche alle mezze (20:30).
+export async function salvaOreIntere(solo: boolean) {
+  const centro = await requireCentro()
+  await sanity.patch(centro._id).set({ soloOreIntere: solo }).commit()
+  revalidatePath('/centro', 'layout')
+}
+
 export async function segnaPagato(id: string, metodo: Metodo) {
   if (!METODI.includes(metodo)) throw new Error('Metodo non valido')
   await miaPrenotazione(id)

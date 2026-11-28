@@ -494,4 +494,12 @@ export const partite: Record<string, string> = {
   "Nessuna prenotazione fissa da rinnovare.": "Keine Festbuchung zu verlängern.",
   "La ricorrenza finisce prima: non c’è niente da rinnovare.": "Die Wiederholung endet vorher: Nichts zu verlängern.",
   "Rinnovata: {n} settimane prenotate, {s} saltate (campo occupato o centro chiuso).": "Verlängert: {n} Wochen gebucht, {s} übersprungen (Platz belegt oder Anlage geschlossen).",
+  "Giorno": "Tag",
+  "Oggi": "Heute",
+  "Domani": "Morgen",
+  "Altro giorno": "Anderer Tag",
+  "Altro orario": "Andere Uhrzeit",
+  "Altro…": "Andere…",
+  "Alle {ora} è occupato": "Um {ora} belegt",
+  "Altri orari qui": "Weitere Zeiten hier",
 }

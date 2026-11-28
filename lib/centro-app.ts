@@ -11,7 +11,7 @@ import { inviaTelegram } from './telegram'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), telegram, telefono, "annullamentoOre": coalesce(annullamentoOre, 0)`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), telegram, telefono, "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere`
 
 // Avvisa il centro: notifica ai gestori (app o browser) e messaggio nelle chat Telegram collegate.
 export async function avvisaCentro(centro: { gestori?: string[]; telegram?: { chatId: string }[] }, p: { title: string; body: string; url: string; tag?: string }) {
@@ -90,7 +90,10 @@ export async function orariLiberi(centro: Centro, gruppo: string, giorno: string
   const prese = await occupate(centro._id, romeLocalToISO(`${giorno}T00:00`), romeLocalToISO(addMinuti(`${giorno}T00:00`, 24 * 60)))
   const adesso = Date.now()
   const liberi: string[] = []
-  for (let m = minuti(orario.apre); m + durata <= minuti(orario.chiude); m += 30) {
+  // solo a ore intere (se il centro lo chiede): dalla prima ora intera dopo l'apertura, di ora in ora
+  const passo = centro.soloOreIntere ? 60 : 30
+  const primo = centro.soloOreIntere ? Math.ceil(minuti(orario.apre) / 60) * 60 : minuti(orario.apre)
+  for (let m = primo; m + durata <= minuti(orario.chiude); m += passo) {
     const inizio = romeLocalToISO(`${giorno}T${hhmm(m)}`)
     const fine = romeLocalToISO(addMinuti(`${giorno}T${hhmm(m)}`, durata))
     if (Date.parse(inizio) < adesso) continue
@@ -109,6 +112,7 @@ export async function verificaPrenotazione(r: Richiesta): Promise<{ centro: Cent
   const ora = isoToRomeLocal(r.inizio).slice(11)
   const orario = orarioDel(centro, isoToRomeLocal(r.inizio).slice(0, 10))
   if (!orario.aperto) return { errore: `Quel giorno il centro è chiuso (${orario.motivo}).` }
+  if (centro.soloOreIntere && !ora.endsWith(':00')) return { errore: `${centro.nome} accetta prenotazioni dall’app solo a ore intere (es. ${ora.slice(0, 2)}:00).` }
   if (minuti(ora) < minuti(orario.apre) || minuti(ora) + r.durata > minuti(orario.chiude)) {
     return { errore: `Quel giorno il centro è aperto dalle ${orario.apre} alle ${orario.chiude}.` }
   }
@@ -352,6 +356,7 @@ export async function settimaneLibere(centro: Centro, gruppo: string, giorni: st
     giorni.map(async (giorno) => {
       const o = orarioDel(centro, giorno)
       if (!o.aperto) return { giorno, libero: false, motivo: o.motivo ?? 'chiuso' }
+      if (centro.soloOreIntere && !ora.endsWith(':00')) return { giorno, libero: false, motivo: 'solo a ore intere' }
       if (minuti(ora) < minuti(o.apre) || minuti(ora) + durata > minuti(o.chiude)) return { giorno, libero: false, motivo: `aperto ${o.apre}–${o.chiude}` }
       const inizio = romeLocalToISO(`${giorno}T${ora}`)
       const fine = new Date(Date.parse(inizio) + durata * 60_000).toISOString()
@@ -378,7 +383,7 @@ export async function prenotaFissa(
     const o = orarioDel(centro, giorno)
     const inizio = romeLocalToISO(`${giorno}T${r.ora}`)
     const fine = new Date(Date.parse(inizio) + r.durata * 60_000).toISOString()
-    const campo = o.aperto ? await campoLibero(centro, r.gruppo, inizio, fine) : null
+    const campo = o.aperto && !(centro.soloOreIntere && !r.ora.endsWith(':00')) ? await campoLibero(centro, r.gruppo, inizio, fine) : null
     if (!campo || Date.parse(inizio) < Date.now()) {
       saltati.push({ giorno, motivo: !o.aperto ? (o.motivo ?? 'chiuso') : 'occupato' })
       continue

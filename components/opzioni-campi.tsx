@@ -81,17 +81,16 @@ export function OpzioniCampi({
   const prezzo = (g: Gruppo) => Math.round(((g.prezzoOra * Math.ceil(durata / 30) * 30) / 60) * 100) / 100
   const nomeCampo = (g: Gruppo) => `${t('Calcio a {n}', { n: g.tipo })} · ${g.coperto ? `🏠 ${t('dentro')}` : `🌤️ ${t('fuori')}`}`
   const liberoAllOra = (c: CentroLiberi, g: Gruppo) => (c.perGruppo[g.chiave] ?? []).includes(ora)
-  const conPosto = tutti.filter((c) => c.gruppi.some((g) => liberoAllOra(c, g)))
   const minuti = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
-  // gli altri orari in cui c'è almeno un campo libero (in qualsiasi centro), vicini all'ora scelta
-  const altriOrari = soloAllOra
-    ? []
-    : [...new Set(tutti.flatMap((c) => c.gruppi.flatMap((g) => c.perGruppo[g.chiave] ?? [])))].filter((o) => o !== ora).sort((a, b) => minuti(a) - minuti(b))
-  const scegliOrario = (o: string) => {
-    // all'altro orario: il consigliato se c'è, altrimenti il primo campo libero
-    const s = consigliato(tutti, giocatori, o, true) ?? (() => {
-      for (const c of tutti) for (const g of c.gruppi) if ((c.perGruppo[g.chiave] ?? []).includes(o)) return { centro: c, gruppo: g, ora: o }
-      return null
+  // i centri con almeno un campo libero quel giorno (prima chi è libero all'ora scelta)
+  const orariCentro = (c: CentroLiberi) => [...new Set(c.gruppi.flatMap((g) => c.perGruppo[g.chiave] ?? []))].sort((x, y) => minuti(x) - minuti(y))
+  const conPosto = tutti.filter((c) => c.gruppi.some((g) => liberoAllOra(c, g)))
+  const visibili = soloAllOra ? conPosto : tutti.filter((c) => orariCentro(c).length > 0)
+  // un altro orario in quel centro: il campo consigliato lì (o il primo libero), e l'ora della partita cambia
+  const scegliOrario = (c: CentroLiberi, o: string) => {
+    const s = consigliato([c], giocatori, o, true) ?? (() => {
+      const g = c.gruppi.find((x) => (c.perGruppo[x.chiave] ?? []).includes(o))
+      return g ? { centro: c, gruppo: g, ora: o } : null
     })()
     if (s) onScegli(s)
   }
@@ -102,16 +101,18 @@ export function OpzioniCampi({
         {conPosto.length ? t('Alle {ora} sono liberi', { ora }) : t('Alle {ora} è tutto occupato', { ora })}
       </p>
 
-      {conPosto.map((c) => (
-        <div key={c.id} className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
-          <p className="flex items-center gap-1.5 border-b border-zinc-100 bg-zinc-50 px-3 py-2 text-xs font-bold dark:border-zinc-800 dark:bg-zinc-950">
-            🏟️ <span className="min-w-0 flex-1 truncate">{c.nome}</span>
-            {c.mio && <span title={t('I miei centri')}>⭐</span>}
-            {c.km != null && <span className="font-medium text-zinc-500">{String(c.km).replace('.', ',')} km</span>}
-          </p>
-          {c.gruppi
-            .filter((g) => liberoAllOra(c, g))
-            .map((g) => {
+      {visibili.map((c) => {
+        const liberiOra = c.gruppi.filter((g) => liberoAllOra(c, g))
+        const altri = soloAllOra ? [] : orariCentro(c).filter((o) => o !== ora)
+        return (
+          <div key={c.id} className="overflow-hidden rounded-xl border border-zinc-200 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+            <p className="flex items-center gap-1.5 border-b border-zinc-100 bg-zinc-50 px-3 py-2 text-xs font-bold dark:border-zinc-800 dark:bg-zinc-950">
+              🏟️ <span className="min-w-0 flex-1 truncate">{c.nome}</span>
+              {c.mio && <span title={t('I miei centri')}>⭐</span>}
+              {c.km != null && <span className="font-medium text-zinc-500">{String(c.km).replace('.', ',')} km</span>}
+            </p>
+            {liberiOra.length === 0 && <p className="px-3 py-2 text-xs text-zinc-500">{t('Alle {ora} è occupato', { ora })}</p>}
+            {liberiOra.map((g) => {
               const sel = scelta?.centroId === c.id && scelta.gruppo === g.chiave && scelta.ora === ora
               const consigliatoQui = top?.centro.id === c.id && top.gruppo.chiave === g.chiave
               return (
@@ -120,7 +121,7 @@ export function OpzioniCampi({
                   type="button"
                   onClick={() => onScegli({ centro: c, gruppo: g, ora })}
                   aria-pressed={sel}
-                  className={`flex w-full items-center gap-3 border-b border-zinc-100 px-3 py-2.5 text-left last:border-0 dark:border-zinc-800 ${sel ? 'bg-orange-50 dark:bg-orange-950/40' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'}`}
+                  className={`flex w-full items-center gap-3 border-b border-zinc-100 px-3 py-2.5 text-left dark:border-zinc-800 ${sel ? 'bg-orange-50 dark:bg-orange-950/40' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'}`}
                 >
                   <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${sel ? 'border-orange-500' : 'border-zinc-300 dark:border-zinc-600'}`}>
                     {sel && <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />}
@@ -133,8 +134,27 @@ export function OpzioniCampi({
                 </button>
               )
             })}
-        </div>
-      ))}
+            {/* gli altri orari liberi di questo centro */}
+            {altri.length > 0 && (
+              <div className="px-3 py-2">
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{t('Altri orari qui')}</p>
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                  {altri.map((o) => (
+                    <button
+                      key={o}
+                      type="button"
+                      onClick={() => scegliOrario(c, o)}
+                      className="shrink-0 rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs font-bold tabular-nums text-zinc-800 hover:border-orange-400 hover:bg-orange-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-orange-950/40"
+                    >
+                      {o}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      })}
 
       {/* nessun campo adatto all'ora scelta, ma c'è a un altro orario */}
       {altrove && !soloAllOra && (
@@ -143,23 +163,6 @@ export function OpzioniCampi({
         </button>
       )}
 
-      {altriOrari.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold text-zinc-500">{conPosto.length ? t('Altri orari liberi') : t('Orari liberi')}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {altriOrari.map((o) => (
-              <button
-                key={o}
-                type="button"
-                onClick={() => scegliOrario(o)}
-                className="rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs font-bold tabular-nums hover:border-orange-400 hover:bg-orange-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-orange-950/40"
-              >
-                {o}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

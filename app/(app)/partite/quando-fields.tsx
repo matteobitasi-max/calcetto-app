@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { DatePicker } from '@/components/date-picker'
+import { DataOraRapida } from '@/components/data-ora-rapida'
 import { inputClass } from '@/components/ui-classes'
 import { addMinuti, daysBetween } from '@/lib/dates'
 import { descriviRicorrenza } from '@/lib/ricorrenza'
@@ -64,7 +65,7 @@ export function QuandoFields({
     <div className="space-y-4">
       <div className="space-y-1">
         <Label>{t('Data e ora della partita')}</Label>
-        <DatePicker name="data" withTime required defaultValue={dataIniziale} onChange={setData} placeholder={t('Scegli giorno e ora')} />
+        <DataOraRapida name="data" required defaultValue={dataIniziale} onChange={setData} />
       </div>
 
       <div className="space-y-3 rounded-lg bg-zinc-50 p-3 dark:bg-zinc-950">

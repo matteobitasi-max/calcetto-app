@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaAnnullamento, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
+import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaAnnullamento, salvaOreIntere, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
 import { NotificheToggle } from '@/components/notifiche-toggle'
 import { codiceCollegamento, telegramAttivo, usernameBot } from '@/lib/telegram'
 import { EditorCampi, EditorOrari } from '@/components/editor-centro'
@@ -170,6 +170,29 @@ async function Impostazioni() {
                 <span className="block text-xs text-stone-500">
                   {m === 'richiesta' ? 'Arriva una richiesta, la confermate voi (il campo intanto è tenuto)' : m === 'auto' ? 'Se il campo è libero, è subito prenotato' : 'Dall’app non si prenota: si chiama il centro'}
                 </span>
+              </SubmitButton>
+            </form>
+          ))}
+        </div>
+      </section>
+
+      <section className={riquadro}>
+        <h2 className="font-bold">🕐 Orari di inizio dall’app</h2>
+        <p className="text-sm text-stone-500">A che ora possono iniziare le partite prenotate dall’app. Dal gestionale potete sempre prenotare a qualsiasi orario.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([
+            [false, 'Anche alle mezze', 'es. 19:00, 19:30, 20:00, 20:30…'],
+            [true, 'Solo a ore intere', 'es. 19:00, 20:00, 21:00…'],
+          ] as const).map(([solo, titolo, esempio]) => (
+            <form key={String(solo)} action={salvaOreIntere.bind(null, solo)}>
+              <SubmitButton
+                className={`w-full rounded-xl border-2 p-3 text-left text-sm ${!!centro.soloOreIntere === solo ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/40' : 'border-stone-200 hover:border-stone-400 dark:border-zinc-700'}`}
+              >
+                <span className="block font-bold">
+                  {!!centro.soloOreIntere === solo ? '● ' : ''}
+                  {titolo}
+                </span>
+                <span className="block text-xs text-stone-500">{esempio}</span>
               </SubmitButton>
             </form>
           ))}
