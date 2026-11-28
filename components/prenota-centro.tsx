@@ -45,12 +45,16 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
       setQuando((x) => (x.data === nuovo.data && x.durata === nuovo.durata && x.ripeti === nuovo.ripeti && x.giocatori === nuovo.giocatori ? x : nuovo))
     }
     const avvio = setTimeout(leggi, 300)
+    // anche dopo un tocco (selettori di data, posti…): un attimo dopo, quando i campi nascosti sono aggiornati
+    const dopoTocco = () => setTimeout(leggi, 60)
     form.addEventListener('input', leggi)
     form.addEventListener('change', leggi)
+    form.addEventListener('click', dopoTocco)
     return () => {
       clearTimeout(avvio)
       form.removeEventListener('input', leggi)
       form.removeEventListener('change', leggi)
+      form.removeEventListener('click', dopoTocco)
     }
   }, [])
 
