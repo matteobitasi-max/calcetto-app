@@ -123,12 +123,13 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
     ['prenotato', `✅ ${t('Già prenotato')}`, true],
     [
       'app',
-      <span key="app" className="inline-flex items-center justify-center gap-1">
-        {t('Prenota su')} <LogoC size={18} />
+      <span key="app" className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
+        {t('Prenota su')}
+        <LogoC size={16} />
       </span>,
       puoPrenotare,
     ],
-    ['dopo', `⏳ ${t('Prenoto dopo')}`, true],
+    ['dopo', `⏳ ${t('Prenota dopo')}`, true],
   ]
 
   return (

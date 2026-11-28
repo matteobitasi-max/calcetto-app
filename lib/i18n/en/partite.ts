@@ -473,4 +473,5 @@ export const partite: Record<string, string> = {
   "Prenota su": "Book on",
   "Prenoto dopo": "Book later",
   "Per ora non ci sono strutture su The Cap qui: scegli “Già prenotato” e prenota direttamente.": "There are no venues on The Cap here yet: choose “Already booked” and book directly.",
+  "Prenota dopo": "Book later",
 }
