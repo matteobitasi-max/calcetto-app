@@ -11,7 +11,7 @@ import { ricercaCampiAttiva } from '@/lib/google-maps'
 import { getCurrentPlayer, getUtente } from '@/lib/player'
 import { mieiCentri } from '@/lib/preferiti'
 import { MAX_ALLENAMENTO } from '@/lib/limiti'
-import { QuandoFields } from './quando-fields'
+import { QuandoData, QuandoFinestra, QuandoProvider } from './quando-fields'
 import { getT } from '@/lib/lingua'
 
 export async function MatchForm({
@@ -55,8 +55,9 @@ export async function MatchForm({
     <ActionForm action={action} className="space-y-4">
       {legaId && <input type="hidden" name="legaId" value={legaId} />}
       {allenamento && !match && <input type="hidden" name="tipo" value="allenamento" />}
+      <QuandoProvider {...quando} nuova={!match}>
       <Card>
-        <QuandoFields {...quando} nuova={!match} />
+        <QuandoData />
       </Card>
 
       <Card className="space-y-4">
@@ -77,6 +78,8 @@ export async function MatchForm({
             <PostiInput defaultValue={match?.postiDisponibili} defaultAutomatico={match ? !!match.postiAutomatici : true} />
           </div>
         )}
+        {/* la finestra delle convocazioni, compatta, sotto i giocatori in lista */}
+        <QuandoFinestra />
         <div className="grid grid-cols-2 gap-4">
           <Field label={t('Durata (minuti)')}>
             <input name="durataMinuti" type="number" min={10} max={300} step={5} required defaultValue={match?.durataMinuti ?? 60} className={inputClass} />
@@ -89,6 +92,7 @@ export async function MatchForm({
           <textarea name="note" rows={3} defaultValue={match?.note} className={inputClass} />
         </Field>
       </Card>
+      </QuandoProvider>
 
       {/* Modifica: la pillola compare quando cambi qualcosa. Nuova partita: quando hai compilato tutto il necessario. */}
       <PillSalva label={submitLabel} quando={match ? 'modificato' : 'completo'} />

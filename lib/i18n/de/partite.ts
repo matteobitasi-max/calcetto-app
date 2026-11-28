@@ -502,4 +502,7 @@ export const partite: Record<string, string> = {
   "Altro…": "Andere…",
   "Alle {ora} è occupato": "Um {ora} belegt",
   "Altri orari qui": "Weitere Zeiten hier",
+  "Convocazioni": "Aufgebot",
+  "Si aprono": "Öffnen",
+  "Per": "Für",
 }

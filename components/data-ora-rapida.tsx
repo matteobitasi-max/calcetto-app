@@ -44,6 +44,13 @@ export function DataOraRapida({
     onChange?.(g ? `${g}T${o}` : '')
     setTimeout(() => box.current?.closest('form')?.dispatchEvent(new Event('input', { bubbles: true })), 0)
   }
+  // all'apertura: il giorno e l'ora già scelti in vista nelle file che scorrono
+  useEffect(() => {
+    box.current?.querySelectorAll('[aria-pressed="true"]').forEach((el) => {
+      const fila = el.parentElement
+      if (fila) fila.scrollLeft = (el as HTMLElement).offsetLeft - fila.clientWidth / 2 + (el as HTMLElement).clientWidth / 2
+    })
+  }, [])
   const aggiornaRef = useRef(aggiorna)
   useEffect(() => {
     aggiornaRef.current = aggiorna
