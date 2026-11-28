@@ -1,7 +1,7 @@
 import 'server-only'
 import { sanity } from './sanity'
 import { addMinuti, isoToRomeLocal, romeLocalToISO } from './dates'
-import { OCCUPANO, campiAttivi, chiaveGruppo, gruppi, minuti, hhmm, orarioDel, prezzoPer, type Centro, type Gruppo } from './centro'
+import { OCCUPANO, campiAttivi, chiaveGruppo, gruppi, minuti, hhmm, modiPagamento, orarioDel, prezzoPer, type Centro, type Gruppo } from './centro'
 import { inviaAGiocatori, inviaAUtenti } from './push'
 import { inviaTelegram } from './telegram'
 
@@ -11,7 +11,7 @@ import { inviaTelegram } from './telegram'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), telegram, telefono, "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), telegram, telefono, "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, pagamento`
 
 // Avvisa il centro: notifica ai gestori (app o browser) e messaggio nelle chat Telegram collegate.
 export async function avvisaCentro(centro: { gestori?: string[]; telegram?: { chatId: string }[] }, p: { title: string; body: string; url: string; tag?: string }) {
@@ -23,7 +23,7 @@ export async function avvisaCentro(centro: { gestori?: string[]; telegram?: { ch
   ])
 }
 
-export type CentroPubblico = { id: string; nome: string; modo: Centro['prenotazioniApp']; apre: string; chiude: string; gruppi: Gruppo[]; annullamentoOre: number }
+export type CentroPubblico = { id: string; nome: string; modo: Centro['prenotazioniApp']; apre: string; chiude: string; gruppi: Gruppo[]; annullamentoOre: number; pagamento: string[] }
 
 // Il centro approvato su quel posto: solo i centri verificati dal titolare sono collegati all'app.
 export async function centroDaPosto(placeId: string): Promise<Centro | null> {
@@ -39,6 +39,7 @@ export const pubblico = (c: Centro): CentroPubblico => ({
   chiude: c.chiude,
   gruppi: gruppi(c),
   annullamentoOre: c.annullamentoOre ?? 0,
+  pagamento: modiPagamento(c.pagamento),
 })
 
 // ---------- Regola di annullamento ----------
@@ -239,7 +240,7 @@ export async function avvisaOrganizzatore(
         : esito === 'rifiutata'
           ? `❌ ${t('{centro} non può darti il campo', { centro })}`
           : `❌ ${t('{centro} ha annullato la prenotazione', { centro })}`,
-    body: esito === 'confermata' || esito === 'spostata' ? quando : t('{quando}: scegli un altro orario o un altro campo.', { quando }),
+    body: esito === 'confermata' ? `${quando} · ${t('si paga in struttura')}` : esito === 'spostata' ? quando : t('{quando}: scegli un altro orario o un altro campo.', { quando }),
     url: p.matchId ? `/partite/${p.matchId}` : '/',
     tag: `campo-${p.matchId ?? centro}`,
   })).catch(() => undefined)

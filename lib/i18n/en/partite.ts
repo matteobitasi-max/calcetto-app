@@ -509,4 +509,12 @@ export const partite: Record<string, string> = {
   "Se si libera, preferisco un campo coperto": "If one frees up, I’d prefer an indoor pitch",
   "Il centro lo vede e, se può, ti sposta: ti arriva una notifica.": "The centre sees it and, if it can, moves you: you’ll get a notification.",
   "{centro} ti ha spostato su {campo}": "{centro} moved you to {campo}",
+  "si paga in struttura": "pay at the venue",
+  "Si paga in struttura": "Pay at the venue",
+  "contanti": "cash",
+  "in struttura": "at the venue",
+  "Campo {euro} € · si paga in struttura": "Pitch €{euro} · pay at the venue",
+  "Satispay del centro": "Centre’s Satispay",
+  "Quota suggerita: {euro} € ÷ {n} = {quota} € a testa": "Suggested share: €{euro} ÷ {n} = €{quota} each",
+  "Imposta": "Set",
 }

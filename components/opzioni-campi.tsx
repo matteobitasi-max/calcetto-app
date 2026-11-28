@@ -15,6 +15,8 @@ export type CentroLiberi = {
   posto?: { placeId: string; lat: number; lon: number; indirizzo?: string }
   /** Annullamento gratuito fino a tante ore prima (0 = sempre). */
   annullamentoOre?: number
+  /** Come si paga in struttura: "contanti", "POS", "Satispay". */
+  pagamento?: string[]
 }
 export type Scelta = { centro: CentroLiberi; gruppo: Gruppo; ora: string }
 

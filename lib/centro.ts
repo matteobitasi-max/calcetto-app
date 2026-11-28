@@ -36,6 +36,8 @@ export type Centro = {
   gestori: string[]
   /** Prenotazioni dall'app dei giocatori: confermate subito, da approvare (predefinito) o spente. */
   prenotazioniApp: ModoApp
+  /** Come si paga in struttura (lo vede chi prenota dall'app). Satispay: il link del centro. */
+  pagamento?: { contanti?: boolean; pos?: boolean; satispay?: string }
   /** Dall'app si prenota solo a ore intere (20:00, 21:00), non alle mezze (20:30). */
   soloOreIntere?: boolean
   /** Annullamento gratuito dall'app fino a tante ore prima (0 = sempre). Dopo, l'organizzatore deve chiamare il centro. */
@@ -97,7 +99,7 @@ export const OCCUPANO = '["confermata", "richiesta"]'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, motivoRifiuto, ragioneSociale, piva, google, telegram`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, pagamento, motivoRifiuto, ragioneSociale, piva, google, telegram`
 const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, "serie": serie,
   "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email, preferenza`
 
@@ -229,4 +231,10 @@ export function numeriMese(centro: Centro, mese: string, prenotazioni: Prenotazi
       .sort((a, b) => b.n - a.n || b.spesa - a.spesa)
       .slice(0, 8),
   }
+}
+
+// Come si paga, a parole: "contanti, POS, Satispay" (di base contanti e POS).
+export function modiPagamento(p?: Centro['pagamento']) {
+  const l = [...(p?.contanti !== false ? ['contanti'] : []), ...(p?.pos !== false ? ['POS'] : []), ...(p?.satispay ? ['Satispay'] : [])]
+  return l.length ? l : ['in struttura']
 }

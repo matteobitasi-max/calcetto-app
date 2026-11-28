@@ -1524,6 +1524,14 @@ export async function segnaCampoPartita(matchId: string, stato: 'prenotato' | 'd
   revalidatePath(`/partite/${matchId}`)
 }
 
+// La quota a testa della partita (es. quella suggerita: prezzo del campo diviso per i giocatori).
+export async function impostaQuotaPartita(matchId: string, quota: number) {
+  await requireForDoc(matchId, 'organizzatore')
+  if (!Number.isFinite(quota) || quota < 0 || quota > 500) throw new Error('Quota non valida')
+  await sanity.patch(matchId).set({ quota: Math.round(quota * 2) / 2 }).commit()
+  revalidatePath(`/partite/${matchId}`)
+}
+
 // ---------- I miei centri (preferiti) ----------
 
 export async function cambiaCentroPreferito(luogo: string, campo: string | null) {

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { linkMappa } from '@/lib/campo'
 import { PassaALega } from '@/components/passa-a-lega'
 import { CampoPartita } from '@/components/campo-partita'
+import { modiPagamento } from '@/lib/centro'
 import { Suspense } from 'react'
 import { canEnterResults, displayName, getCurrentPlayer, getUtente, membroDi, mioInCima, type Membro, type Player } from '@/lib/player'
 import { indisponibileIl } from '@/lib/roster'
@@ -20,7 +21,7 @@ import { KmPartita } from '@/components/km-partita'
 import { MeteoPartita } from '@/components/meteo-partita'
 import { getT } from '@/lib/lingua'
 import type { T } from '@/lib/i18n'
-import { correggiKm, salvaPagelle, scambiaConAttesa, aggiungiDaAttesa, allungaFinestra, apriConvocazioni, cambiaSquadra, cambiaStato, convocaGiocatore, togliDallaPartita, togliDallaSquadra } from '@/app/actions'
+import { impostaQuotaPartita, correggiKm, salvaPagelle, scambiaConAttesa, aggiungiDaAttesa, allungaFinestra, apriConvocazioni, cambiaSquadra, cambiaStato, convocaGiocatore, togliDallaPartita, togliDallaSquadra } from '@/app/actions'
 import { Countdown } from '@/components/countdown'
 import { ApriConvocazioni } from '@/components/apri-convocazioni'
 import { baseUrl } from '@/lib/url'
@@ -125,6 +126,33 @@ async function MatchDetail({ params }: { params: Promise<{ id: string }> }) {
                 : `❌ ${t('Il centro non ha confermato il campo')}`}
             {match.prenotazione.centro && ` · ${match.prenotazione.centro}`}
           </p>
+        )}
+        {/* il campo prenotato su The Cap: prezzo e come si paga; a chi organizza, la quota a testa suggerita */}
+        {match.prenotazione && ['confermata', 'richiesta'].includes(match.prenotazione.stato) && match.prenotazione.prezzo != null && (
+          <div className="space-y-1 text-sm">
+            <p className="text-zinc-600 dark:text-zinc-300">
+              💶 {t('Campo {euro} € · si paga in struttura', { euro: match.prenotazione.prezzo })}
+              {` (${modiPagamento(match.prenotazione.pagamento).map((m) => t(m)).join(', ')})`}
+              {match.prenotazione.pagamento?.satispay && (
+                <>
+                  {' · '}
+                  <a href={match.prenotazione.pagamento.satispay} target="_blank" rel="noopener noreferrer" className="font-semibold text-red-600 hover:underline">
+                    {t('Satispay del centro')}
+                  </a>
+                </>
+              )}
+            </p>
+            {player.isAdmin && match.quota == null && (() => {
+              const n = presenti(match).length || match.postiDisponibili
+              const quota = n ? Math.ceil((match.prenotazione.prezzo / n) * 2) / 2 : null
+              return quota ? (
+                <form action={impostaQuotaPartita.bind(null, match._id, quota)} className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                  💡 {t('Quota suggerita: {euro} € ÷ {n} = {quota} € a testa', { euro: match.prenotazione.prezzo, n, quota })}
+                  <SubmitButton className="rounded-lg border border-green-600 px-2 py-0.5 font-semibold text-green-700 dark:text-green-400">{t('Imposta')}</SubmitButton>
+                </form>
+              ) : null
+            })()}
+          </div>
         )}
         {!match.prenotazione && match.campoPrenotato && (
           <p className="inline-block rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">✅ {t('Campo prenotato')}</p>

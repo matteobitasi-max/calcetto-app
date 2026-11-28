@@ -422,6 +422,21 @@ export async function spostaSuCampo(id: string, _prev: FormState, fd: FormData):
   revalidatePath('/centro', 'layout')
 }
 
+// Come si paga in struttura: contanti, POS, Satispay (con il link del centro).
+export async function salvaPagamentoCentro(_prev: FormState, fd: FormData): Promise<FormState> {
+  const centro = await requireCentro()
+  const satispay = str(fd, 'satispay').slice(0, 200)
+  if (satispay && !/^https:\/\/(www\.)?(web\.satispay\.com|satispay\.com|tag\.satispay\.com)\//.test(satispay)) return { error: 'Il link Satispay deve iniziare con https://…satispay.com/' }
+  const contanti = fd.get('contanti') === 'on'
+  const pos = fd.get('pos') === 'on'
+  if (!contanti && !pos && !satispay) return { error: 'Scegli almeno un modo di pagamento.' }
+  await sanity
+    .patch(centro._id)
+    .set({ pagamento: { contanti, pos, ...(satispay && { satispay }) } })
+    .commit()
+  revalidatePath('/centro', 'layout')
+}
+
 export async function segnaPagato(id: string, metodo: Metodo) {
   if (!METODI.includes(metodo)) throw new Error('Metodo non valido')
   await miaPrenotazione(id)

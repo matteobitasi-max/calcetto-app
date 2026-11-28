@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaAnnullamento, salvaOreIntere, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
+import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaAnnullamento, salvaOreIntere, salvaPagamentoCentro, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
 import { NotificheToggle } from '@/components/notifiche-toggle'
 import { codiceCollegamento, telegramAttivo, usernameBot } from '@/lib/telegram'
 import { EditorCampi, EditorOrari } from '@/components/editor-centro'
@@ -175,6 +175,23 @@ async function Impostazioni() {
           ))}
         </div>
       </section>
+
+      <ActionForm action={salvaPagamentoCentro} className={riquadro}>
+        <h2 className="font-bold">💶 Come si paga</h2>
+        <p className="text-sm text-stone-500">Chi prenota dall’app vede che il campo si paga in struttura e in che modo. Gli incassi li segnate voi nel gestionale.</p>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="contanti" defaultChecked={centro.pagamento?.contanti !== false} /> 💶 Contanti
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="pos" defaultChecked={centro.pagamento?.pos !== false} /> 💳 POS (carta)
+          </label>
+        </div>
+        <Field label="📱 Link Satispay del centro (facoltativo)">
+          <input name="satispay" type="url" defaultValue={centro.pagamento?.satispay} placeholder="https://web.satispay.com/app/match/link/…" className={inputClass} />
+        </Field>
+        <PillSalva label="Salva pagamenti" />
+      </ActionForm>
 
       <section className={riquadro}>
         <h2 className="font-bold">🕐 Orari di inizio dall’app</h2>

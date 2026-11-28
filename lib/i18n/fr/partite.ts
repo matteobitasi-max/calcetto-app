@@ -509,4 +509,12 @@ export const partite: Record<string, string> = {
   "Se si libera, preferisco un campo coperto": "Si un terrain se libère, je préfère un terrain couvert",
   "Il centro lo vede e, se può, ti sposta: ti arriva una notifica.": "Le centre le voit et, s’il peut, te déplace : tu recevras une notification.",
   "{centro} ti ha spostato su {campo}": "{centro} t’a déplacé sur {campo}",
+  "si paga in struttura": "paiement sur place",
+  "Si paga in struttura": "Paiement sur place",
+  "contanti": "espèces",
+  "in struttura": "sur place",
+  "Campo {euro} € · si paga in struttura": "Terrain {euro} € · paiement sur place",
+  "Satispay del centro": "Satispay du centre",
+  "Quota suggerita: {euro} € ÷ {n} = {quota} € a testa": "Part suggérée : {euro} € ÷ {n} = {quota} € par personne",
+  "Imposta": "Appliquer",
 }

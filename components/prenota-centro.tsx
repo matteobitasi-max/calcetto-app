@@ -203,6 +203,10 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
                       ? ` ${t('Annullabile gratis fino a {n} ore prima.', { n: centroScelto.annullamentoOre })}`
                       : ` ${t('Annullabile gratis fino all’inizio.')}`}
                   </span>
+                  <span className="mt-0.5 block font-normal text-zinc-600 dark:text-zinc-300">
+                    💶 {t('Si paga in struttura')}
+                    {centroScelto.pagamento?.length ? `: ${centroScelto.pagamento.map((m) => t(m)).join(', ')}` : ''}
+                  </span>
                 </p>
               ) : null}
               {/* campo all'aperto scelto, ma il centro ne ha anche di coperti dello stesso tipo: preferenza */}
