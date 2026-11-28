@@ -469,4 +469,8 @@ export const partite: Record<string, string> = {
   "Orari liberi": "Free times",
   "Scegli un campo dall’elenco.": "Choose a pitch from the list.",
   "Scegli un campo dall’elenco o un altro orario.": "Choose a pitch from the list or another time.",
+  "Già prenotato": "Already booked",
+  "Prenota su": "Book on",
+  "Prenoto dopo": "Book later",
+  "Per ora non ci sono strutture su The Cap qui: scegli “Già prenotato” e prenota direttamente.": "There are no venues on The Cap here yet: choose “Already booked” and book directly.",
 }

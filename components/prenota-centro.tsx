@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { LogoC } from './logo-c'
 import { useT } from './lingua'
 import { OpzioniCampi, consigliato, type CentroLiberi, type Scelta } from './opzioni-campi'
 
@@ -118,10 +119,16 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
     if (s.ora !== ora && giorno) window.dispatchEvent(new CustomEvent('imposta-data', { detail: { name: 'data', value: `${giorno}T${s.ora}` } }))
   }
 
-  const scelte: [Stato, string, boolean][] = [
-    ['prenotato', `✅ ${t('Ho già il campo')}`, true],
-    ['app', `📅 ${t('Prenota su The Cap')}`, puoPrenotare],
-    ['dopo', `⏳ ${t('Lo prenoto dopo')}`, true],
+  const scelte: [Stato, ReactNode, boolean][] = [
+    ['prenotato', `✅ ${t('Già prenotato')}`, true],
+    [
+      'app',
+      <span key="app" className="inline-flex items-center justify-center gap-1">
+        {t('Prenota su')} <LogoC size={18} />
+      </span>,
+      puoPrenotare,
+    ],
+    ['dopo', `⏳ ${t('Prenoto dopo')}`, true],
   ]
 
   return (
@@ -157,7 +164,7 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
             <p className="text-xs text-zinc-500">{t('Cerco gli orari liberi…')}</p>
           ) : (
             !centroLiberi && vicini.length === 0 ? (
-              <p className="text-xs text-zinc-500">{t('Per ora non ci sono strutture su The Cap qui: scegli “Ho già il campo” e prenota direttamente.')}</p>
+              <p className="text-xs text-zinc-500">{t('Per ora non ci sono strutture su The Cap qui: scegli “Già prenotato” e prenota direttamente.')}</p>
             ) : (
             <>
               <OpzioniCampi centro={centroLiberi} vicini={vicini} ora={ora} durata={quando.durata} giocatori={quando.giocatori} scelta={inVigore} onScegli={scegli} />

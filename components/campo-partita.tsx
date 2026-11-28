@@ -101,7 +101,7 @@ export function CampoPartita({
           )}
           {!haCampo && (
             <button type="button" disabled={inCorso} onClick={() => avvia(() => segnaCampoPartita(matchId, 'prenotato'))} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold dark:border-zinc-700">
-              ✅ {t('Ho già il campo')}
+              ✅ {t('Già prenotato')}
             </button>
           )}
         </div>
