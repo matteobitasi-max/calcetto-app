@@ -462,4 +462,11 @@ export const partite: Record<string, string> = {
   "Per ora non ci sono strutture su The Cap qui: scegli “Ho già il campo” e prenota direttamente.": "There are no venues on The Cap here yet: choose “I already have the pitch” and book directly.",
   "Tocca l’orario di una struttura per prenotare lì.": "Tap a time at a venue to book there.",
   "Strutture su The Cap ({n})": "Venues on The Cap ({n})",
+  "Alle {ora} sono liberi": "Free at {ora}",
+  "Alle {ora} è tutto occupato": "Everything is taken at {ora}",
+  "Per {n} giocatori: {campo} libero alle {ora}": "For {n} players: {campo} free at {ora}",
+  "Altri orari liberi": "Other free times",
+  "Orari liberi": "Free times",
+  "Scegli un campo dall’elenco.": "Choose a pitch from the list.",
+  "Scegli un campo dall’elenco o un altro orario.": "Choose a pitch from the list or another time.",
 }

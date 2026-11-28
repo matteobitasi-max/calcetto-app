@@ -173,7 +173,7 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
                 </p>
               ) : (
                 <p className="text-xs font-semibold text-red-700 dark:text-red-400">
-                  {centroLiberi ? `❌ ${t('Alle {ora} non c’è un campo libero: tocca uno degli orari liberi', { ora })}` : `👆 ${t('Tocca l’orario di una struttura per prenotare lì.')}`}
+                  {centroLiberi ? `👆 ${t('Scegli un campo dall’elenco o un altro orario.')}` : `👆 ${t('Scegli un campo dall’elenco.')}`}
                 </p>
               )}
             </>

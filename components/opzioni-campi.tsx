@@ -47,9 +47,14 @@ export function consigliato(centri: CentroLiberi[], giocatori: number | null, or
   return null
 }
 
-// Le possibilità: il ⭐ consigliato (se si sa quanti giocatori), poi tutti i tipi di campo del centro scelto con
-// gli orari liberi, poi gli altri centri vicini su The Cap. Un tocco su un orario sceglie centro, campo e ora.
-// `soloAllOra`: la partita ha già un orario fisso (dopo le convocazioni): si mostra solo chi è libero a quell'ora.
+// Le possibilità, partendo dall'ora della partita:
+//   Alle 20:00 sono liberi
+//   CENTRO MATTEO ⭐ · 3,4 km
+//     ◉ Calcio a 7 · 🌤️ fuori        70 €   ⭐ Consigliato
+//     ○ Calcio a 5 · 🌤️ fuori        50 €
+//   Altri orari liberi: 18:00 19:00 21:00
+// Un tocco su una riga sceglie centro e campo; un altro orario cambia l'ora della partita.
+// `soloAllOra`: la partita ha già un orario fisso (dopo le convocazioni): niente altri orari.
 export function OpzioniCampi({
   centro,
   vicini,
@@ -71,94 +76,89 @@ export function OpzioniCampi({
 }) {
   const t = useT()
   const tutti = [...(centro ? [centro] : []), ...vicini]
-  const top = consigliato(tutti, giocatori, ora, soloAllOra)
-  const nome = (g: Gruppo) => `${t('Calcio a {n}', { n: g.tipo })} · ${g.coperto ? `🏠 ${t('dentro')}` : `🌤️ ${t('fuori')}`}`
+  const top = consigliato(tutti, giocatori, ora, true)
+  const altrove = top ? null : consigliato(tutti, giocatori, ora, false)
   const prezzo = (g: Gruppo) => Math.round(((g.prezzoOra * Math.ceil(durata / 30) * 30) / 60) * 100) / 100
-  const attivo = (c: CentroLiberi, g: Gruppo, o: string) => scelta?.centroId === c.id && scelta.gruppo === g.chiave && scelta.ora === o
-
-  const orariDi = (c: CentroLiberi, g: Gruppo) => {
-    const l = c.perGruppo[g.chiave] ?? []
-    return soloAllOra ? l.filter((o) => o === ora) : l
+  const nomeCampo = (g: Gruppo) => `${t('Calcio a {n}', { n: g.tipo })} · ${g.coperto ? `🏠 ${t('dentro')}` : `🌤️ ${t('fuori')}`}`
+  const liberoAllOra = (c: CentroLiberi, g: Gruppo) => (c.perGruppo[g.chiave] ?? []).includes(ora)
+  const conPosto = tutti.filter((c) => c.gruppi.some((g) => liberoAllOra(c, g)))
+  const minuti = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
+  // gli altri orari in cui c'è almeno un campo libero (in qualsiasi centro), vicini all'ora scelta
+  const altriOrari = soloAllOra
+    ? []
+    : [...new Set(tutti.flatMap((c) => c.gruppi.flatMap((g) => c.perGruppo[g.chiave] ?? [])))].filter((o) => o !== ora).sort((a, b) => minuti(a) - minuti(b))
+  const scegliOrario = (o: string) => {
+    // all'altro orario: il consigliato se c'è, altrimenti il primo campo libero
+    const s = consigliato(tutti, giocatori, o, true) ?? (() => {
+      for (const c of tutti) for (const g of c.gruppi) if ((c.perGruppo[g.chiave] ?? []).includes(o)) return { centro: c, gruppo: g, ora: o }
+      return null
+    })()
+    if (s) onScegli(s)
   }
-
-  const gruppiCentro = (c: CentroLiberi) => (
-    <div className="space-y-1.5">
-      {c.gruppi.map((g) => {
-        const orari = orariDi(c, g)
-        return (
-          <div key={g.chiave} className={`rounded-lg p-2 ${scelta?.centroId === c.id && scelta.gruppo === g.chiave ? 'bg-white ring-2 ring-orange-500 dark:bg-zinc-900' : 'bg-white/60 dark:bg-zinc-900/60'}`}>
-            <p className="flex items-center justify-between gap-2 text-xs font-bold">
-              <span>{nome(g)}</span>
-              <span className="font-medium text-zinc-500">{t('{euro} € la partita', { euro: prezzo(g) })}</span>
-            </p>
-            {orari.length === 0 ? (
-              <p className="mt-1 text-xs text-zinc-500">{soloAllOra ? t('Occupato alle {ora}', { ora }) : t('Nessun orario libero questo giorno.')}</p>
-            ) : (
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {orari.map((o) => (
-                  <button
-                    key={o}
-                    type="button"
-                    onClick={() => onScegli({ centro: c, gruppo: g, ora: o })}
-                    className={`rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${
-                      attivo(c, g, o) ? 'bg-orange-500 text-white' : 'border border-orange-300 bg-white text-orange-800 hover:bg-orange-100 dark:border-orange-700 dark:bg-zinc-900 dark:text-orange-300'
-                    }`}
-                  >
-                    {soloAllOra ? `✓ ${o}` : o}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )
-      })}
-    </div>
-  )
 
   return (
     <div className="space-y-3">
-      {top && (
-        <button
-          type="button"
-          onClick={() => onScegli(top)}
-          className={`w-full rounded-xl border-2 p-2.5 text-left ${attivo(top.centro, top.gruppo, top.ora) ? 'border-orange-500 bg-white dark:bg-zinc-900' : 'border-amber-400 bg-amber-50 dark:bg-amber-950/40'}`}
-        >
-          <span className="block text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-            ⭐ {t('Consigliato per {n} giocatori', { n: giocatori ?? 0 })}
-          </span>
-          <span className="block text-sm font-bold">
-            {nome(top.gruppo)} · {top.ora}
-            {top.centro.id !== centro?.id && ` · ${top.centro.nome}`}
-          </span>
-          <span className="block text-xs text-zinc-500">{t('{euro} € la partita', { euro: prezzo(top.gruppo) })}</span>
+      <p className="text-sm font-bold">
+        {conPosto.length ? t('Alle {ora} sono liberi', { ora }) : t('Alle {ora} è tutto occupato', { ora })}
+      </p>
+
+      {conPosto.map((c) => (
+        <div key={c.id} className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
+          <p className="flex items-center gap-1.5 border-b border-zinc-100 bg-zinc-50 px-3 py-2 text-xs font-bold dark:border-zinc-800 dark:bg-zinc-950">
+            🏟️ <span className="min-w-0 flex-1 truncate">{c.nome}</span>
+            {c.mio && <span title={t('I miei centri')}>⭐</span>}
+            {c.km != null && <span className="font-medium text-zinc-500">{String(c.km).replace('.', ',')} km</span>}
+          </p>
+          {c.gruppi
+            .filter((g) => liberoAllOra(c, g))
+            .map((g) => {
+              const sel = scelta?.centroId === c.id && scelta.gruppo === g.chiave && scelta.ora === ora
+              const consigliatoQui = top?.centro.id === c.id && top.gruppo.chiave === g.chiave
+              return (
+                <button
+                  key={g.chiave}
+                  type="button"
+                  onClick={() => onScegli({ centro: c, gruppo: g, ora })}
+                  aria-pressed={sel}
+                  className={`flex w-full items-center gap-3 border-b border-zinc-100 px-3 py-2.5 text-left last:border-0 dark:border-zinc-800 ${sel ? 'bg-orange-50 dark:bg-orange-950/40' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'}`}
+                >
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${sel ? 'border-orange-500' : 'border-zinc-300 dark:border-zinc-600'}`}>
+                    {sel && <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{nomeCampo(g)}</span>
+                    {consigliatoQui && <span className="block text-xs font-bold text-amber-700 dark:text-amber-400">⭐ {t('Consigliato per {n} giocatori', { n: giocatori ?? 0 })}</span>}
+                  </span>
+                  <span className="shrink-0 text-sm font-bold tabular-nums">{prezzo(g)} €</span>
+                </button>
+              )
+            })}
+        </div>
+      ))}
+
+      {/* nessun campo adatto all'ora scelta, ma c'è a un altro orario */}
+      {altrove && !soloAllOra && (
+        <button type="button" onClick={() => onScegli(altrove)} className="w-full rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 p-2.5 text-left text-sm dark:bg-amber-950/40">
+          ⭐ {t('Per {n} giocatori: {campo} libero alle {ora}', { n: giocatori ?? 0, campo: `${nomeCampo(altrove.gruppo)} · ${altrove.centro.nome}`, ora: altrove.ora })}
         </button>
       )}
 
-      {centro && (
+      {altriOrari.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">🏟️ {centro.nome}</p>
-          {gruppiCentro(centro)}
-        </div>
-      )}
-
-      {vicini.length > 0 && (
-        <details open={!centro} className="rounded-lg">
-          <summary className="cursor-pointer text-xs font-semibold text-zinc-600 dark:text-zinc-300">
-            📍 {centro ? t('Altri centri vicini su The Cap ({n})', { n: vicini.length }) : vicini.some((c) => c.km != null) ? t('Centri su The Cap vicini ({n})', { n: vicini.length }) : t('Strutture su The Cap ({n})', { n: vicini.length })}
-          </summary>
-          <div className="mt-2 space-y-3">
-            {vicini.map((c) => (
-              <div key={c.id} className="space-y-1.5">
-                <p className="text-xs font-semibold">
-                  {c.mio ? '⭐ ' : ''}
-                  {c.nome}
-                  {c.km != null && <span className="font-normal text-zinc-500"> · {String(c.km).replace('.', ',')} km</span>}
-                </p>
-                {gruppiCentro(c)}
-              </div>
+          <p className="text-xs font-semibold text-zinc-500">{conPosto.length ? t('Altri orari liberi') : t('Orari liberi')}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {altriOrari.map((o) => (
+              <button
+                key={o}
+                type="button"
+                onClick={() => scegliOrario(o)}
+                className="rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs font-bold tabular-nums hover:border-orange-400 hover:bg-orange-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-orange-950/40"
+              >
+                {o}
+              </button>
             ))}
           </div>
-        </details>
+        </div>
       )}
     </div>
   )
