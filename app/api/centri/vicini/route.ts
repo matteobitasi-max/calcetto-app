@@ -6,6 +6,7 @@ import { mieiCentri } from '@/lib/preferiti'
 
 // I centri su The Cap vicini a un punto (il campo scelto o la città della lega), con gli orari liberi del
 // giorno per ogni tipo di campo. Prima i miei centri (preferiti), poi per distanza. Entro 25 km, al massimo 6.
+// Senza un punto (lega senza città, nessun campo scelto): tutti i centri, prima i miei, poi per nome.
 const RAGGIO_KM = 25
 
 const distanzaKm = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
@@ -22,7 +23,8 @@ export async function GET(request: Request) {
   const giorno = q.get('giorno') ?? ''
   const durata = Math.min(300, Math.max(30, Math.ceil((Number(q.get('durata')) || 60) / 30) * 30))
   const escludi = q.get('escludi') ?? '-'
-  if (!Number.isFinite(punto.lat) || !Number.isFinite(punto.lon) || !/^\d{4}-\d{2}-\d{2}$/.test(giorno)) return Response.json({ centri: [] })
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(giorno)) return Response.json({ centri: [] })
+  const conPunto = q.has('lat') && Number.isFinite(punto.lat) && Number.isFinite(punto.lon)
 
   const [tutti, preferiti] = await Promise.all([
     sanity.fetch<Centro[]>(
@@ -36,14 +38,14 @@ export async function GET(request: Request) {
   ])
   const mieiPosti = new Set(preferiti.map((p) => p.campo?.placeId).filter(Boolean))
   const vicini = tutti
-    .map((c) => ({ c, km: distanzaKm(punto, c.posto!), mio: mieiPosti.has(c.posto!.placeId) }))
-    .filter((x) => x.km <= RAGGIO_KM || x.mio)
-    .sort((a, b) => Number(b.mio) - Number(a.mio) || a.km - b.km)
-    .slice(0, 6)
+    .map((c) => ({ c, km: conPunto ? distanzaKm(punto, c.posto!) : null, mio: mieiPosti.has(c.posto!.placeId) }))
+    .filter((x) => x.km == null || x.km <= RAGGIO_KM || x.mio)
+    .sort((a, b) => Number(b.mio) - Number(a.mio) || (a.km != null && b.km != null ? a.km - b.km : a.c.nome.localeCompare(b.c.nome)))
+    .slice(0, conPunto ? 6 : 10)
   const centri = await Promise.all(
     vicini.map(async ({ c, km, mio }) => ({
       ...pubblico(c),
-      km: Math.round(km * 10) / 10,
+      ...(km != null && { km: Math.round(km * 10) / 10 }),
       mio,
       luogo: c.nome,
       posto: c.posto,

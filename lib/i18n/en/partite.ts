@@ -459,4 +459,7 @@ export const partite: Record<string, string> = {
   "Il termine per annullare dall’app è passato: per cambiare, chiama il centro.": "The deadline to cancel in the app has passed: to change it, call the centre.",
   "Annullabile gratis fino a {n} ore prima.": "Free cancellation up to {n} hours before.",
   "Annullabile gratis fino all’inizio.": "Free cancellation until the start.",
+  "Per ora non ci sono strutture su The Cap qui: scegli “Ho già il campo” e prenota direttamente.": "There are no venues on The Cap here yet: choose “I already have the pitch” and book directly.",
+  "Tocca l’orario di una struttura per prenotare lì.": "Tap a time at a venue to book there.",
+  "Strutture su The Cap ({n})": "Venues on The Cap ({n})",
 }

@@ -69,6 +69,7 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   const ora = quando.data.slice(11, 16)
   const riferimento = posto?.lat != null && posto.lon != null ? { lat: posto.lat, lon: posto.lon } : citta
   const chiave = giorno ? `${centroOk?.id ?? '-'}|${giorno}|${quando.durata}|${riferimento ? `${riferimento.lat},${riferimento.lon}` : '-'}` : ''
+  // "Prenota su The Cap" si può sempre scegliere: senza un centro scelto si propongono le strutture su The Cap
 
   // orari liberi del centro scelto e dei centri vicini
   useEffect(() => {
@@ -79,12 +80,8 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
       id !== '-'
         ? fetch(`/api/centri/liberi?${new URLSearchParams({ centro: id, giorno: d, durata })}`, { signal: ctrl.signal }).then((r) => r.json() as Promise<{ perGruppo?: Record<string, string[]> }>)
         : Promise.resolve({ perGruppo: {} })
-    const viciniP =
-      punto !== '-'
-        ? fetch(`/api/centri/vicini?${new URLSearchParams({ lat: punto.split(',')[0], lon: punto.split(',')[1], giorno: d, durata, escludi: id })}`, { signal: ctrl.signal }).then(
-            (r) => r.json() as Promise<{ centri?: CentroLiberi[] }>,
-          )
-        : Promise.resolve({ centri: [] })
+    const parametri = new URLSearchParams({ giorno: d, durata, escludi: id, ...(punto !== '-' && { lat: punto.split(',')[0], lon: punto.split(',')[1] }) })
+    const viciniP = fetch(`/api/centri/vicini?${parametri}`, { signal: ctrl.signal }).then((r) => r.json() as Promise<{ centri?: CentroLiberi[] }>)
     Promise.all([centroP, viciniP])
       .then(([c, v]) => setLiberi({ chiave, centro: c.perGruppo ?? {}, vicini: v.centri ?? [] }))
       .catch(() => {})
@@ -94,7 +91,7 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   const dati = liberi?.chiave === chiave ? liberi : null
   const centroLiberi: CentroLiberi | null = centroOk && dati ? { ...centroOk, perGruppo: dati.centro } : null
   const vicini = dati?.vicini ?? []
-  const puoPrenotare = !quando.ripeti && (!!centroOk || vicini.length > 0)
+  const puoPrenotare = !quando.ripeti
   // di base: prenota se il campo scelto è un centro su The Cap, altrimenti "ho già il campo"
   const statoOra: Stato = stato ?? (centroOk && !quando.ripeti ? 'app' : 'prenotato')
   const prenota = statoOra === 'app' && puoPrenotare
@@ -146,9 +143,7 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
           </button>
         ))}
       </div>
-      {!puoPrenotare && statoOra === 'app' && (
-        <p className="text-xs text-zinc-500">{quando.ripeti ? t('Per le partite ricorrenti chiedi direttamente al centro.') : t('Scegli dalla mappa un centro su The Cap per prenotare da qui.')}</p>
-      )}
+      {quando.ripeti && <p className="text-xs text-zinc-500">{t('Per le partite ricorrenti chiedi direttamente al centro.')}</p>}
       {statoOra === 'prenotato' && !prenota && <p className="text-xs text-zinc-500">{t('I giocatori vedranno che il campo è già prenotato.')}</p>}
       {statoOra === 'dopo' && <p className="text-xs text-zinc-500">{t('Quando si chiudono le convocazioni ti avviso con il campo consigliato per quanti siete.')}</p>}
 
@@ -161,6 +156,9 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
           ) : !dati ? (
             <p className="text-xs text-zinc-500">{t('Cerco gli orari liberi…')}</p>
           ) : (
+            !centroLiberi && vicini.length === 0 ? (
+              <p className="text-xs text-zinc-500">{t('Per ora non ci sono strutture su The Cap qui: scegli “Ho già il campo” e prenota direttamente.')}</p>
+            ) : (
             <>
               <OpzioniCampi centro={centroLiberi} vicini={vicini} ora={ora} durata={quando.durata} giocatori={quando.giocatori} scelta={inVigore} onScegli={scegli} />
               {centroScelto && gruppoScelto ? (
@@ -174,9 +172,12 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
                   </span>
                 </p>
               ) : (
-                <p className="text-xs font-semibold text-red-700 dark:text-red-400">❌ {t('Alle {ora} non c’è un campo libero: tocca uno degli orari liberi', { ora })}</p>
+                <p className="text-xs font-semibold text-red-700 dark:text-red-400">
+                  {centroLiberi ? `❌ ${t('Alle {ora} non c’è un campo libero: tocca uno degli orari liberi', { ora })}` : `👆 ${t('Tocca l’orario di una struttura per prenotare lì.')}`}
+                </p>
               )}
             </>
+            )
           )}
         </>
       )}

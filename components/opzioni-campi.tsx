@@ -144,7 +144,7 @@ export function OpzioniCampi({
       {vicini.length > 0 && (
         <details open={!centro} className="rounded-lg">
           <summary className="cursor-pointer text-xs font-semibold text-zinc-600 dark:text-zinc-300">
-            📍 {centro ? t('Altri centri vicini su The Cap ({n})', { n: vicini.length }) : t('Centri su The Cap vicini ({n})', { n: vicini.length })}
+            📍 {centro ? t('Altri centri vicini su The Cap ({n})', { n: vicini.length }) : vicini.some((c) => c.km != null) ? t('Centri su The Cap vicini ({n})', { n: vicini.length }) : t('Strutture su The Cap ({n})', { n: vicini.length })}
           </summary>
           <div className="mt-2 space-y-3">
             {vicini.map((c) => (
