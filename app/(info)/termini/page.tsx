@@ -14,7 +14,7 @@ export default async function TerminiPage() {
   return (
     <>
       <h1>Termini d&apos;uso</h1>
-      <p>Ultimo aggiornamento: 28 ottobre 2026.</p>
+      <p>Ultimo aggiornamento: 28 novembre 2026.</p>
       <p>
         TheCap (&quot;l&apos;app&quot;) serve a organizzare partite di calcetto tra amici: leghe, convocazioni, formazioni, risultati, tornei e
         statistiche. L&apos;app è gestita da <b>{TITOLARE}</b>, contattabile a <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>.
@@ -103,12 +103,42 @@ export default async function TerminiPage() {
         quanto accade durante le partite. Restano salvi i diritti che la legge riconosce ai consumatori.
       </p>
 
-      <h2>9. Modifiche</h2>
+      <h2>9. Centri sportivi</h2>
+      <p>Queste condizioni valgono in più per chi usa The Cap come centro sportivo (gestionale).</p>
+      <ul>
+        <li>
+          <b>Registrazione e verifica.</b> Chi registra un centro dichiara di averne titolo e fornisce dati veri (ragione sociale, partita
+          IVA, telefono). Il centro è collegato all&apos;app dei giocatori solo dopo la nostra verifica; possiamo rifiutarla o revocarla se i
+          dati non risultano corretti o in caso di abusi.
+        </li>
+        <li>
+          <b>Prenotazioni.</b> Il rapporto per l&apos;uso del campo è tra il centro e chi prenota: prezzi, conferme, annullamenti e pagamenti
+          sono decisi e gestiti dal centro. The Cap mette a disposizione lo strumento e non è parte del contratto. Il centro si impegna a
+          rispondere alle richieste dall&apos;app e a rispettare le prenotazioni che conferma.
+        </li>
+        <li>
+          <b>Dati dei clienti: nomina a responsabile del trattamento (art. 28 GDPR).</b> Per i dati dei propri clienti che inserisce, il
+          centro è titolare del trattamento e nomina The Cap responsabile. The Cap: (a) tratta i dati solo per fornire il servizio e
+          secondo le istruzioni del centro, che sono queste condizioni e l&apos;uso del gestionale; (b) garantisce la riservatezza di chi
+          vi accede; (c) adotta misure di sicurezza adeguate (accesso con account, connessioni cifrate, archivio in UE); (d) si avvale dei
+          fornitori indicati nell&apos;<a href="/privacy">Informativa sulla privacy</a>, vincolati agli stessi obblighi, e avvisa il centro
+          se li cambia; (e) aiuta il centro a rispondere alle richieste degli interessati; (f) lo avvisa senza ingiustificato ritardo in
+          caso di violazione dei dati; (g) a fine servizio, su richiesta, restituisce i dati e li cancella entro 30 giorni; (h) mette a
+          disposizione le informazioni necessarie a dimostrare il rispetto di questi obblighi. Il centro garantisce di avere una base
+          giuridica per i dati che inserisce e di informarne i clienti.
+        </li>
+        <li>
+          <b>Uso corretto.</b> Il gestionale va usato solo per l&apos;attività del centro. I dati delle persone (telefono, email) non vanno
+          usati per pubblicità non richiesta.
+        </li>
+      </ul>
+
+      <h2>10. Modifiche</h2>
       <p>
         Possiamo aggiornare questi termini. Se le modifiche sono importanti te lo chiederemo nell&apos;app al prossimo accesso.
       </p>
 
-      <h2>10. Legge applicabile</h2>
+      <h2>11. Legge applicabile</h2>
       <p>Questi termini sono regolati dalla legge italiana. Per i consumatori resta competente il foro del luogo di residenza.</p>
     </>
   )
@@ -119,7 +149,7 @@ function InEnglish() {
   return (
     <>
       <h1>Terms of use</h1>
-      <p>Last updated: 28 October 2026.</p>
+      <p>Last updated: 28 November 2026.</p>
       <p>
         TheCap (&quot;the app&quot;) helps friends organise five-a-side football: leagues, call-ups, line-ups, results, tournaments and stats. The
         app is run by <b>{TITOLARE}</b>, reachable at <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>. By using the app you accept
@@ -194,10 +224,34 @@ function InEnglish() {
         anything that happens during matches. Your statutory consumer rights are not affected.
       </p>
 
-      <h2>9. Changes</h2>
+      <h2>9. Sports centres</h2>
+      <p>These additional conditions apply to those who use The Cap as a sports centre (management tool).</p>
+      <ul>
+        <li>
+          <b>Registration and verification.</b> Whoever registers a centre declares they are entitled to and provides true details. The
+          centre is linked to the players&apos; app only after our verification, which we may refuse or revoke.
+        </li>
+        <li>
+          <b>Bookings.</b> The agreement for using the pitch is between the centre and whoever books: prices, confirmations, cancellations
+          and payments are decided and handled by the centre. The Cap provides the tool and is not a party to that agreement.
+        </li>
+        <li>
+          <b>Customer data: appointment as data processor (Art. 28 GDPR).</b> For its customers&apos; data, the centre is the controller and
+          appoints The Cap as processor. The Cap processes the data only to provide the service and on the centre&apos;s instructions,
+          ensures confidentiality and appropriate security, uses the providers listed in the <a href="/privacy">Privacy policy</a>, helps
+          the centre answer data subjects&apos; requests, notifies data breaches without undue delay and, at the end of the service and on
+          request, returns the data and deletes it within 30 days. The centre warrants it has a legal basis for the data it enters.
+        </li>
+        <li>
+          <b>Proper use.</b> The tool is for the centre&apos;s business only; people&apos;s contact details must not be used for unsolicited
+          marketing.
+        </li>
+      </ul>
+
+      <h2>10. Changes</h2>
       <p>We may update these terms. If changes are significant, we will ask you in the app the next time you sign in.</p>
 
-      <h2>10. Governing law</h2>
+      <h2>11. Governing law</h2>
       <p>These terms are governed by Italian law. Consumers may use the courts of their place of residence.</p>
     </>
   )

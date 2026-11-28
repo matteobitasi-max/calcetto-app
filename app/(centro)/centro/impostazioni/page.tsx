@@ -1,5 +1,7 @@
 import { Suspense } from 'react'
-import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaCentro, salvaModoApp, togliChiusura } from '@/app/centro-actions'
+import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
+import { NotificheToggle } from '@/components/notifiche-toggle'
+import { codiceCollegamento, telegramAttivo, usernameBot } from '@/lib/telegram'
 import { EditorCampi, EditorOrari } from '@/components/editor-centro'
 import { settimanaCompleta } from '@/lib/orari-centro'
 import { MODI_APP, campiAttivi, oggiRoma, requireCentro } from '@/lib/centro'
@@ -24,6 +26,7 @@ const riquadro = 'space-y-4 rounded-2xl border border-stone-200 bg-white p-4 dar
 async function Impostazioni() {
   const centro = await requireCentro()
   const campi = campiAttivi(centro)
+  const bot = telegramAttivo() ? await usernameBot().catch(() => null) : null
   const anno = Number(oggiRoma().slice(0, 4))
   // le chiusure di oggi e future (le passate non servono più)
   const prossime = centro.chiusure.filter((c) => c.al >= oggiRoma())
@@ -106,6 +109,42 @@ async function Impostazioni() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section className={riquadro}>
+        <h2 className="font-bold">🔔 Notifiche</h2>
+        <p className="text-sm text-stone-500">Per sapere subito di nuove richieste e prenotazioni dall’app, spostamenti e annullamenti.</p>
+        <div className="rounded-xl bg-stone-50 p-3 dark:bg-zinc-950">
+          <p className="mb-2 text-sm font-semibold">Su questo dispositivo (computer o telefono)</p>
+          <NotificheToggle variant="impostazione" />
+        </div>
+        {bot && (
+          <div className="space-y-2 rounded-xl bg-sky-50 p-3 dark:bg-sky-950/40">
+            <p className="text-sm font-semibold">📨 Su Telegram</p>
+            <p className="text-xs text-stone-600 dark:text-zinc-300">Ricevi gli avvisi come messaggi su Telegram, anche in un gruppo con i collaboratori (aggiungi il bot al gruppo e usa lo stesso link).</p>
+            {(centro.telegram ?? []).length > 0 && (
+              <ul className="space-y-1 text-sm">
+                {(centro.telegram ?? []).map((c) => (
+                  <li key={c.chatId} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-1.5 dark:bg-zinc-900">
+                    <span>✅ {c.nome}</span>
+                    <form action={scollegaTelegram.bind(null, c.chatId)}>
+                      <SubmitButton className="text-xs text-red-600 hover:underline">Scollega</SubmitButton>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <a
+              href={`https://t.me/${bot}?start=${codiceCollegamento(centro._id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block rounded-xl bg-sky-500 px-4 py-2 text-sm font-bold text-white hover:bg-sky-600"
+            >
+              {(centro.telegram ?? []).length ? '+ Collega un’altra chat' : 'Collega Telegram'}
+            </a>
+            <p className="text-xs text-stone-500">Si apre Telegram: premi “Avvia” (Start) e la chat è collegata.</p>
+          </div>
         )}
       </section>
 

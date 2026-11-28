@@ -41,6 +41,8 @@ export type Centro = {
   motivoRifiuto?: string
   ragioneSociale?: string
   piva?: string
+  /** Chat Telegram collegate (Impostazioni › Notifiche): ricevono prenotazioni, richieste, annullamenti. */
+  telegram?: { _key: string; chatId: string; nome: string }[]
   /** I contatti della scheda Google del posto (per la verifica: si chiama quel numero). */
   google?: { telefono?: string; sito?: string; mappa?: string }
 }
@@ -87,7 +89,7 @@ export const OCCUPANO = '["confermata", "richiesta"]'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), motivoRifiuto, ragioneSociale, piva, google`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), motivoRifiuto, ragioneSociale, piva, google, telegram`
 const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, "serie": serie,
   "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email`
 

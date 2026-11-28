@@ -18,7 +18,8 @@ const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches
 
 // "banner": compare solo se le notifiche non sono attive. "impostazione": sempre, con interruttore.
-export function NotificheToggle({ variant }: { variant: 'banner' | 'impostazione' }) {
+// `invito`: il testo del banner (di base: le convocazioni; nel gestionale del centro: le prenotazioni).
+export function NotificheToggle({ variant, invito }: { variant: 'banner' | 'impostazione'; invito?: string }) {
   const t = useT()
   const [stato, setStato] = useState<Stato>('caricamento')
   const [busy, setBusy] = useState(false)
@@ -100,7 +101,7 @@ export function NotificheToggle({ variant }: { variant: 'banner' | 'impostazione
     case 'spente':
       return (
         <div className={`${box} border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950`}>
-          <span>🔔 {t('Attiva le notifiche per sapere subito quando si aprono le convocazioni.')}</span>
+          <span>🔔 {invito ?? t('Attiva le notifiche per sapere subito quando si aprono le convocazioni.')}</span>
           <button onClick={attiva} disabled={busy} className={buttonClass('primary')}>
             {busy ? '…' : t('Attiva notifiche')}
           </button>

@@ -3,6 +3,7 @@ import { sanity } from './sanity'
 import { addMinuti, isoToRomeLocal, romeLocalToISO } from './dates'
 import { OCCUPANO, campiAttivi, chiaveGruppo, gruppi, minuti, hhmm, orarioDel, prezzoPer, type Centro, type Gruppo } from './centro'
 import { inviaAGiocatori, inviaAUtenti } from './push'
+import { inviaTelegram } from './telegram'
 
 // Il collegamento tra l'app dei giocatori e il gestionale del centro: il "ponte" è il posto sulla mappa
 // (placeId di Google). Chi crea una partita in un centro che è su The Cap può prenotare il campo: sceglie il
@@ -10,7 +11,17 @@ import { inviaAGiocatori, inviaAUtenti } from './push'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa")`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), telegram`
+
+// Avvisa il centro: notifica ai gestori (app o browser) e messaggio nelle chat Telegram collegate.
+export async function avvisaCentro(centro: { gestori?: string[]; telegram?: { chatId: string }[] }, p: { title: string; body: string; url: string; tag?: string }) {
+  const { baseUrl } = await import('./url')
+  const link = `${await baseUrl()}${p.url}`
+  await Promise.all([
+    inviaAUtenti(centro.gestori ?? [], p).catch(() => undefined),
+    ...(centro.telegram ?? []).map((c) => inviaTelegram(c.chatId, p.title, p.body, link).catch(() => undefined)),
+  ])
+}
 
 export type CentroPubblico = { id: string; nome: string; modo: Centro['prenotazioniApp']; apre: string; chiude: string; gruppi: Gruppo[] }
 
@@ -105,7 +116,7 @@ export async function prenotaPerPartita(
     organizzatore: { _type: 'reference', _ref: r.organizzatoreId, _weak: true },
   })
   const quando = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(r.inizio))
-  await inviaAUtenti(centro.gestori, {
+  await avvisaCentro(centro, {
     title: stato === 'richiesta' ? `📥 Nuova richiesta · ${campo.nome}` : `📅 Nuova prenotazione dall’app · ${campo.nome}`,
     body: `${r.legaNome} · ${quando}${stato === 'richiesta' ? ' · da confermare' : ''}`,
     url: `/centro/prenotazione/${doc._id}`,
@@ -129,7 +140,7 @@ export async function spostaPrenotazione(prenotazioneId: string, inizio: string,
   const campo = attuale ? await campoLibero(centro, chiaveGruppo(attuale), inizio, fine, prenotazioneId) : null
   if (!campo) return 'Il centro non ha un campo libero al nuovo orario: scegli un altro orario o annulla la prenotazione.'
   await sanity.patch(prenotazioneId).set({ campo: campo._key, inizio, fine, prezzo: prezzoPer(campo, durata) }).commit()
-  await inviaAUtenti(centro.gestori, {
+  await avvisaCentro(centro, {
     title: `🔁 Prenotazione spostata · ${campo.nome}`,
     body: new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(inizio)),
     url: `/centro/prenotazione/${prenotazioneId}`,
@@ -146,8 +157,8 @@ export async function liberaPerPartita(matchId: string) {
   )
   if (!p) return
   await sanity.patch(p._id).set({ stato: 'annullata' }).commit()
-  const gestori = await sanity.fetch<string[]>(`*[_type == "centro" && _id == $id][0].gestori`, { id: p.centro })
-  await inviaAUtenti(gestori ?? [], {
+  const centro = await sanity.fetch<{ gestori?: string[]; telegram?: { chatId: string }[] } | null>(`*[_type == "centro" && _id == $id][0]{gestori, telegram}`, { id: p.centro })
+  await avvisaCentro(centro ?? {}, {
     title: `❌ Prenotazione annullata · ${p.cliente}`,
     body: `${new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(p.inizio))} · la partita è stata annullata, il campo è di nuovo libero`,
     url: `/centro/prenotazione/${p._id}`,

@@ -10,7 +10,9 @@ import { leggiCampo } from '@/lib/campo'
 import { addMinuti, romeLocalToISO, isoToRomeLocal, addDays } from '@/lib/dates'
 import { avvisaOrganizzatore, avvisaTitolare, collegaPerEmail } from '@/lib/centro-app'
 import { contattiPosto } from '@/lib/google-maps'
+import { VERSIONE_TERMINI } from '@/lib/consensi'
 import { inviaAUtenti } from '@/lib/push'
+import { inviaTelegram } from '@/lib/telegram'
 import { GIORNI_SETTIMANA, festivitaItaliane, orarioDel, type OrarioGiorno } from '@/lib/orari-centro'
 import { METODI, MODI_APP, OCCUPANO, TIPI_CAMPO, getMioCentro, minuti, prezzoPer, requireCentro, type CampoCentro, type Metodo, type ModoApp, type TipoCampo } from '@/lib/centro'
 import type { FormState } from './actions'
@@ -37,6 +39,7 @@ export async function creaCentro(_prev: FormState, fd: FormData): Promise<FormSt
   const ragioneSociale = str(fd, 'ragioneSociale').slice(0, 100)
   const piva = str(fd, 'piva').replace(/\s/g, '').toUpperCase().slice(0, 20)
   const telefono = str(fd, 'telefono').slice(0, 30)
+  if (fd.get('accetto') !== 'on') return { error: 'Per continuare accetta i Termini d’uso e le condizioni per i centri sportivi.' }
   if (!ragioneSociale) return { error: 'Scrivi la ragione sociale (o il nome dell’associazione).' }
   if (!/^(IT)?\d{11}$|^[A-Z]{2}[A-Z0-9]{2,13}$/.test(piva)) return { error: 'Partita IVA non valida (11 cifre).' }
   if (!/^\+?[\d\s./-]{6,}$/.test(telefono)) return { error: 'Scrivi il telefono del centro.' }
@@ -72,6 +75,8 @@ export async function creaCentro(_prev: FormState, fd: FormData): Promise<FormSt
     telefono,
     // il titolare non deve verificare sé stesso; tutti gli altri aspettano la sua approvazione
     verifica: titolare ? 'approvato' : 'in_attesa',
+    // accettazione delle condizioni per i centri (Termini § 9, nomina a responsabile art. 28 GDPR)
+    condizioniCentro: { versione: VERSIONE_TERMINI, il: new Date().toISOString(), da: utente.id },
     ...(google && { google }),
     ...(str(fd, 'luogo') && { indirizzo: str(fd, 'luogo').slice(0, 120) }),
     posto,
@@ -449,6 +454,18 @@ export async function revocaCentro(id: string) {
   await centroDaVerificare(id)
   await sanity.patch(id).set({ verifica: 'in_attesa' }).commit()
   revalidatePath('/centri')
+}
+
+// ---------- Telegram ----------
+
+export async function scollegaTelegram(chatId: string) {
+  const centro = await requireCentro()
+  await sanity
+    .patch(centro._id)
+    .set({ telegram: (centro.telegram ?? []).filter((c) => c.chatId !== chatId) })
+    .commit()
+  await inviaTelegram(chatId, 'The Cap', `Scollegato da ${centro.nome}: qui non arriveranno più notifiche.`).catch(() => undefined)
+  revalidatePath('/centro', 'layout')
 }
 
 // ---------- Gestori ----------

@@ -51,6 +51,21 @@ async function Nuovo() {
           <p className="text-xs text-stone-500">Un gruppo per ogni tipo: per esempio 3 campi a 5 coperti, 2 a 7 all’aperto, 1 a 11. Nomi e prezzi si cambiano poi campo per campo.</p>
         </div>
         <GruppiCampi />
+        <label className="flex items-start gap-2 text-xs text-stone-600 dark:text-zinc-300">
+          <input type="checkbox" name="accetto" required className="mt-0.5" />
+          <span>
+            Accetto i{' '}
+            <a href="/termini" target="_blank" className="font-semibold underline">
+              Termini d’uso
+            </a>{' '}
+            e le condizioni per i centri sportivi (punto 9), compresa la nomina di The Cap a responsabile del trattamento per i dati dei
+            nostri clienti, e ho letto l’
+            <a href="/privacy" target="_blank" className="font-semibold underline">
+              Informativa sulla privacy
+            </a>
+            .
+          </span>
+        </label>
         <SubmitButton className="w-full rounded-xl bg-orange-500 py-3 font-bold text-white hover:bg-orange-600">Crea il centro</SubmitButton>
       </ActionForm>
     </div>

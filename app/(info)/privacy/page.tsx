@@ -11,7 +11,7 @@ export default async function PrivacyPage() {
   return (
     <>
       <h1>Informativa sulla privacy</h1>
-      <p>Ultimo aggiornamento: 28 ottobre 2026.</p>
+      <p>Ultimo aggiornamento: 28 novembre 2026.</p>
       <p>
         TheCap è un&apos;app per organizzare partite di calcetto tra amici: convocazioni, formazioni, risultati e quote. Il titolare del
         trattamento è <b>{TITOLARE}</b>, contattabile a <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>.
@@ -53,7 +53,14 @@ export default async function PrivacyPage() {
           Per Strava conserviamo il collegamento al tuo account, che puoi togliere quando vuoi da &ldquo;Il mio account&rdquo;.
         </li>
         <li>
-          <b>Cookie tecnici</b>: per mantenere l&apos;accesso e ricordare la lega attiva. Nessun cookie di profilazione o pubblicità.
+          <b>Campi e prenotazioni</b>: il campo scelto per una partita (nome, indirizzo e posizione sulla mappa, presi da Google Maps). Se
+          prenoti il campo di un centro sportivo dall&apos;app, il centro riceve il nome della lega, il tuo nome, il tuo telefono (se lo hai
+          indicato), giorno, ora e tipo di campo. Se un centro registra una prenotazione con la tua email e tu hai una partita su The Cap in
+          quel centro a quell&apos;ora, le due vengono collegate: tu vedi lo stato del campo e il centro sa che la prenotazione è tua.
+        </li>
+        <li>
+          <b>Cookie tecnici</b>: per mantenere l&apos;accesso, ricordare la lega attiva e se usi l&apos;app come giocatore o come centro
+          sportivo. Nessun cookie di profilazione o pubblicità.
         </li>
       </ul>
 
@@ -67,7 +74,9 @@ export default async function PrivacyPage() {
       <h2>Chi li tratta per noi</h2>
       <ul>
         <li>
-          <b>Clerk</b> (accesso e account) · <b>Sanity</b> (archivio dei dati) · <b>Vercel</b> (server dell&apos;app) ·{' '}
+          <b>Clerk</b> (accesso e account) · <b>Supabase</b> (archivio dei dati, server in UE) · <b>Vercel</b> (server dell&apos;app) ·{' '}
+          <b>Google Maps Platform</b> (ricerca dei campi sulla mappa) · <b>Telegram</b> (solo per i centri sportivi che collegano una
+          chat per ricevere gli avvisi) ·{' '}
           <b>Google Firebase</b> e i servizi di notifica di <b>Apple</b> e <b>Google</b> (notifiche) · <b>Strava</b> (solo se lo
           colleghi, per i km) · <b>YouTube</b> (solo per le interviste video, se l&apos;organizzatore collega una playlist) ·{' '}
           <b>Apple</b> e <b>Google</b> con <b>RevenueCat</b> (abbonamento Pro).
@@ -88,6 +97,28 @@ export default async function PrivacyPage() {
         <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>. Puoi anche rivolgerti al Garante per la protezione dei dati personali.
       </p>
 
+      <h2>Centri sportivi (gestionale)</h2>
+      <p>
+        I centri sportivi possono usare The Cap per gestire campi, prenotazioni e incassi. In questo caso:
+      </p>
+      <ul>
+        <li>
+          <b>Dati del centro</b>: nome, ragione sociale, partita IVA, indirizzo, telefono e gli account di chi lo gestisce. Per verificare
+          che chi registra un centro ne abbia titolo, leggiamo il telefono e il sito della scheda Google del posto e possiamo chiamare quel
+          numero. Il titolare di The Cap tratta questi dati per fornire il servizio e prevenire abusi.
+        </li>
+        <li>
+          <b>Dati dei clienti del centro</b> (nome, telefono, email, prenotazioni, incassi registrati): li inserisce il centro, che ne è{' '}
+          <b>titolare del trattamento</b> e deve informarne i propri clienti. The Cap li tratta solo per conto del centro, come{' '}
+          <b>responsabile del trattamento</b> (art. 28 GDPR), alle condizioni indicate nei <a href="/termini">Termini d&apos;uso</a>. Per
+          esercitare i diritti su questi dati, i clienti si rivolgono al centro; noi lo aiutiamo a rispondere.
+        </li>
+        <li>
+          <b>Conservazione</b>: finché il centro usa il servizio. Se smette, su richiesta gli restituiamo i dati (esportazione) e li
+          cancelliamo entro 30 giorni, salvo obblighi di legge.
+        </li>
+      </ul>
+
       <h2>Minori</h2>
       <p>
         L&apos;app è pensata per persone dai 14 anni in su. Per pubblicare foto e video di minori di 18 anni serve il consenso di chi ne
@@ -102,7 +133,7 @@ function InEnglish() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p>Last updated: 28 October 2026.</p>
+      <p>Last updated: 28 November 2026.</p>
       <p>
         TheCap is an app to organise five-a-side football matches among friends: call-ups, line-ups, results and fees. The data controller
         is <b>{TITOLARE}</b>, reachable at <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>.
@@ -156,7 +187,9 @@ function InEnglish() {
       <h2>Who processes it for us</h2>
       <ul>
         <li>
-          <b>Clerk</b> (sign-in and accounts) · <b>Sanity</b> (data storage) · <b>Vercel</b> (app servers) · <b>Google Firebase</b> and the
+          <b>Clerk</b> (sign-in and accounts) · <b>Supabase</b> (data storage, EU servers) · <b>Vercel</b> (app servers) ·{' '}
+          <b>Google Maps Platform</b> (searching pitches on the map) · <b>Telegram</b> (only for sports centres that connect a chat for
+          alerts) · <b>Google Firebase</b> and the
           notification services of <b>Apple</b> and <b>Google</b> (notifications) · <b>Strava</b> (only if you connect it, for km) ·{' '}
           <b>YouTube</b> (only for video interviews, if the organiser links a playlist) · <b>Apple</b> and <b>Google</b> with{' '}
           <b>RevenueCat</b> (Pro subscription).
@@ -176,6 +209,29 @@ function InEnglish() {
         your account at any time from the app: <b>Profile → Delete account</b>, or by writing to{' '}
         <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>. You can also contact the Italian Data Protection Authority (Garante per
         la protezione dei dati personali).
+      </p>
+
+      <h2>Sports centres (management tool)</h2>
+      <ul>
+        <li>
+          <b>Centre data</b>: name, company name, VAT number, address, phone and the accounts of the people who manage it. To check that
+          whoever registers a centre is entitled to, we read the phone and website from the Google listing of the place and may call that
+          number.
+        </li>
+        <li>
+          <b>Data about the centre&apos;s customers</b> (name, phone, email, bookings, payments recorded): entered by the centre, which is the{' '}
+          <b>data controller</b> and must inform its customers. The Cap processes it only on the centre&apos;s behalf, as{' '}
+          <b>data processor</b> (Art. 28 GDPR), under the conditions in the <a href="/termini">Terms of use</a>.
+        </li>
+        <li>
+          <b>Retention</b>: while the centre uses the service. If it stops, on request we return the data (export) and delete it within 30
+          days, unless the law requires otherwise.
+        </li>
+      </ul>
+      <p>
+        If you book a centre&apos;s pitch from the app, the centre receives the league name, your name, your phone (if you entered it), day,
+        time and type of pitch. If a centre records a booking with your email and you have a match on The Cap at that centre at that time,
+        the two are linked.
       </p>
 
       <h2>Minors</h2>
