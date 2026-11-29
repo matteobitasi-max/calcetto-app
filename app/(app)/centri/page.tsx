@@ -1,9 +1,8 @@
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { approvaCentro, revocaCentro, rifiutaCentro } from '@/app/centro-actions'
 import { ActionForm } from '@/components/action-form'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Loading, PageTitle, inputClass } from '@/components/ui'
+import { Card, PageTitle, inputClass } from '@/components/ui'
 import { isTitolare } from '@/lib/player'
 import { sanity } from '@/lib/sanity'
 import { linkMappa } from '@/lib/campo'
@@ -15,9 +14,9 @@ export default function CentriPage() {
   return (
     <>
       <PageTitle>🏟️ Centri sportivi</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Elenco />
-      </Suspense>
+      </>
     </>
   )
 }

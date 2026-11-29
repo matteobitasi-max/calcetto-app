@@ -28,7 +28,7 @@ import { baseUrl } from '@/lib/url'
 import { SubmitButton } from '@/components/submit-button'
 import { SwipeRiga } from '@/components/swipe-riga'
 import { ScambiaAttesa } from '@/components/scambia-attesa'
-import { ButtonLink, Card, Loading, PlayerRow, StatoBadge, buttonClass, coloreVoto, inputClass } from '@/components/ui'
+import { ButtonLink, Card, PlayerRow, StatoBadge, buttonClass, coloreVoto, inputClass } from '@/components/ui'
 import { ActionForm } from '@/components/action-form'
 import { FinestraInfo } from '../finestra-info'
 import { RispostaButtons } from '../risposta-buttons'
@@ -37,9 +37,9 @@ import { Tabellino } from '../tabellino'
 
 export default function MatchPage({ params }: PageProps<'/partite/[id]'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <MatchDetail params={params} />
-    </Suspense>
+    </>
   )
 }
 

@@ -19,8 +19,8 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   const box = useRef<HTMLDivElement>(null)
   const [posto, setPosto] = useState<{ placeId: string; lat?: number; lon?: number } | null>(null)
   const [quando, setQuando] = useState({ data: '', durata: 60, ripeti: false, giocatori: null as number | null, ogni: 1, fine: '' })
-  const [centro, setCentro] = useState<CentroBase | null>(null)
-  const [liberi, setLiberi] = useState<{ chiave: string; centro: Record<string, string[]>; vicini: CentroLiberi[] } | null>(null)
+  const [centro, setCentro] = useState<{ placeId: string; centro: CentroBase | null } | null>(null)
+  const [liberi, setLiberi] = useState<{ chiave: string; base: CentroBase | null; centro: Record<string, string[]>; vicini: CentroLiberi[] } | null>(null)
   const [stato, setStato] = useState<Stato | null>(null)
   const [scelta, setScelta] = useState<{ centroId: string; gruppo: string; ora: string } | null>(null)
 
@@ -68,18 +68,24 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
     const ctrl = new AbortController()
     fetch(`/api/centri?${new URLSearchParams({ posto: posto.placeId })}`, { signal: ctrl.signal })
       .then((r) => r.json())
-      .then((d: { centro: CentroBase | null }) => setCentro(d.centro))
+      .then((d: { centro: CentroBase | null }) => setCentro({ placeId: posto.placeId, centro: d.centro }))
       .catch(() => {})
     return () => ctrl.abort()
   }, [posto?.placeId])
 
-  const centroOk = posto?.placeId && centro ? centro : null
+  // mentre arriva il centro del nuovo posto resta quello di prima (niente salti: "Prenota su" resta scelto)
+  const centroOk = posto?.placeId && centro ? centro.centro : null
   const giorno = quando.data.slice(0, 10)
   const ora = quando.data.slice(11, 16)
   const riferimento = posto?.lat != null && posto.lon != null ? { lat: posto.lat, lon: posto.lon } : citta
   const chiave = giorno ? `${centroOk?.id ?? '-'}|${giorno}|${quando.durata}|${riferimento ? `${riferimento.lat},${riferimento.lon}` : '-'}` : ''
   // "Prenota su The Cap" si può sempre scegliere: senza un centro scelto si propongono le strutture su The Cap
 
+  // il centro scelto, per legarlo agli orari arrivati (letto quando arrivano)
+  const centroRef = useRef(centroOk)
+  useEffect(() => {
+    centroRef.current = centroOk
+  })
   // orari liberi del centro scelto e dei centri vicini
   useEffect(() => {
     if (!chiave) return
@@ -92,13 +98,16 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
     const parametri = new URLSearchParams({ giorno: d, durata, escludi: id, ...(punto !== '-' && { lat: punto.split(',')[0], lon: punto.split(',')[1] }) })
     const viciniP = fetch(`/api/centri/vicini?${parametri}`, { signal: ctrl.signal }).then((r) => r.json() as Promise<{ centri?: CentroLiberi[] }>)
     Promise.all([centroP, viciniP])
-      .then(([c, v]) => setLiberi({ chiave, centro: c.perGruppo ?? {}, vicini: v.centri ?? [] }))
+      .then(([c, v]) => setLiberi({ chiave, base: id !== '-' && centroRef.current?.id === id ? centroRef.current : null, centro: c.perGruppo ?? {}, vicini: v.centri ?? [] }))
       .catch(() => {})
     return () => ctrl.abort()
   }, [chiave])
 
-  const dati = liberi?.chiave === chiave ? liberi : null
-  const centroLiberi: CentroLiberi | null = centroOk && dati ? { ...centroOk, perGruppo: dati.centro } : null
+  // mentre arrivano gli orari nuovi (altro centro, giorno o durata) restano quelli di prima, appena sbiaditi:
+  // la lista non sparisce e la scelta si vede subito
+  const dati = chiave ? liberi : null
+  const aggiorno = !!dati && dati.chiave !== chiave
+  const centroLiberi: CentroLiberi | null = dati?.base ? { ...dati.base, perGruppo: dati.centro } : null
   const vicini = dati?.vicini ?? []
   // anche per le partite ricorrenti: diventa una prenotazione fissa (le prossime settimane, fino a 3 mesi)
   const puoPrenotare = true
@@ -193,7 +202,9 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
               <p className="text-xs text-zinc-500">{t('Per ora non ci sono strutture su The Cap qui: scegli “Già prenotato” e prenota direttamente.')}</p>
             ) : (
             <>
-              <OpzioniCampi centro={centroLiberi} vicini={vicini} ora={ora} durata={quando.durata} giocatori={quando.giocatori} scelta={inVigore} onScegli={scegli} />
+              <div className={`transition-opacity duration-150 ${aggiorno ? 'pointer-events-none opacity-60' : ''}`} aria-busy={aggiorno}>
+                <OpzioniCampi centro={centroLiberi} vicini={vicini} ora={ora} durata={quando.durata} giocatori={quando.giocatori} scelta={inVigore} onScegli={scegli} />
+              </div>
               {centroScelto && gruppoScelto ? (
                 <p className="text-xs font-semibold text-green-700 dark:text-green-400">
                   ✅ {t('Prenoti: {campo} alle {ora}', { campo: `${centroScelto.nome} · ${t('Calcio a {n}', { n: gruppoScelto.tipo })}`, ora })}

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Suspense, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { getMemberships, getUtente, requirePlayer } from '@/lib/player'
 import { percorsoCalendario } from '@/lib/calendario'
 import { AggiungiCalendario } from '@/components/aggiungi-calendario'
@@ -8,7 +8,7 @@ import { isoToRomeLocal } from '@/lib/dates'
 import { getT } from '@/lib/lingua'
 import { inizialiGiorni, type T } from '@/lib/i18n'
 import { assicuraRicorrenze } from '@/lib/series'
-import { Card, Loading } from '@/components/ui'
+import { Card } from '@/components/ui'
 import { avatarUrl } from '@/lib/image'
 import { FiltroLega } from './filtro-lega'
 import { EtichettaLega } from '@/components/etichetta-lega'
@@ -36,9 +36,9 @@ const coloreDi = (m: Match) => {
 
 export default function CalendarioPage({ searchParams }: PageProps<'/calendario'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Calendario searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

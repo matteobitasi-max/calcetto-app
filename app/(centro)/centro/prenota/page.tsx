@@ -1,15 +1,13 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { requireCentro } from '@/lib/centro'
 import { salvaPrenotazione } from '@/app/centro-actions'
 import { PrenotazioneForm } from '@/components/prenotazione-form'
-import { Loading } from '@/components/ui'
 
 export default function NuovaPrenotazionePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Nuova searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

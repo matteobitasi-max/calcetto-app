@@ -1,19 +1,18 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { salvaPartita } from '@/app/actions'
 import { requireIn } from '@/lib/player'
 import { getMatch } from '@/lib/matches'
-import { Loading, PageTitle } from '@/components/ui'
+import { PageTitle } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 import { MatchForm } from '../../match-form'
 import { AggiornaAllApertura } from '@/components/aggiorna-all-apertura'
 
 export default function ModificaPartitaPage({ params }: PageProps<'/partite/[id]/modifica'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Form params={params} />
-    </Suspense>
+    </>
   )
 }
 

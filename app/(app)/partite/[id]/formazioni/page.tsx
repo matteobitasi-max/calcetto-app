@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { salvaFormazioni } from '@/app/actions'
 import { displayName, iniziali, isAllenatore, requireIn } from '@/lib/player'
 import { getMatch, presenti } from '@/lib/matches'
@@ -9,7 +8,7 @@ import { getT } from '@/lib/lingua'
 import { sanity } from '@/lib/sanity'
 import { formaDellaLega, ioPro } from '@/lib/pro'
 import { conConvocazioniAggiornate } from '@/lib/chiusura'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { FormazioniEditor, type GiocatoreFormazione } from './formazioni-editor'
 
 export default async function FormazioniPage({ params }: PageProps<'/partite/[id]/formazioni'>) {
@@ -17,9 +16,9 @@ export default async function FormazioniPage({ params }: PageProps<'/partite/[id
   return (
     <>
       <PageTitle>{t('Formazioni')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Editor params={params} />
-      </Suspense>
+      </>
     </>
   )
 }

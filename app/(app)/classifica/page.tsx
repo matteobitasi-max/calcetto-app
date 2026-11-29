@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { displayName, requirePlayer, type Player } from '@/lib/player'
 import { getAllStats, getKmRecord, getKmTotali, getPagelleLega, getPartitePunteggio, getPlayers, getPresenzeAllenamenti, type PlayerStats } from '@/lib/matches'
 import { MOTIVI_INDISPONIBILE, indisponibileIl } from '@/lib/roster'
@@ -8,7 +7,7 @@ import { EtichettaClub, PillScelta } from '@/components/pill-scelta'
 import { legaPro } from '@/lib/pro'
 import { KmBloccati, KmPercorsi } from '@/components/km-classifica'
 import { PUNTI, classifica, type RigaClassifica } from '@/lib/punteggio'
-import { Avatar, Card, Loading, PageTitle, PlayerBadge, coloreVoto } from '@/components/ui'
+import { Avatar, Card, PageTitle, PlayerBadge, coloreVoto } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 import { periodoScelto, stagioniOrdinate, type Periodo } from '@/lib/stagioni'
 import type { T } from '@/lib/i18n'
@@ -20,9 +19,9 @@ export default async function StatistichePage({ searchParams }: PageProps<'/clas
   return (
     <>
       <PageTitle>{t('Statistiche')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Viste searchParams={searchParams} />
-      </Suspense>
+      </>
     </>
   )
 }

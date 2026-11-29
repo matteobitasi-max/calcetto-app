@@ -1,12 +1,11 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { decidiProposta } from '@/app/actions'
 import { requireAdmin, SKILLS, type Skill } from '@/lib/player'
 import { getPlayers } from '@/lib/matches'
 import { formaDellaLega, ioPro } from '@/lib/pro'
 import { PARTITE_PER_REVISIONE, type Proposta } from '@/lib/forma'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Loading, PageTitle, PlayerRow, buttonClass } from '@/components/ui'
+import { Card, PageTitle, PlayerRow, buttonClass } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 import type { T } from '@/lib/i18n'
 
@@ -15,9 +14,9 @@ export default async function PropostePage() {
   return (
     <>
       <PageTitle>📈 {t('Proposte di voto')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Proposte />
-      </Suspense>
+      </>
     </>
   )
 }

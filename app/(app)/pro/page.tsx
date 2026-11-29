@@ -1,19 +1,18 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { getMemberships, getUtente, requirePlayer } from '@/lib/player'
 import { chiaviRevenueCat, mioAbbonamento, pagamentiConfigurati } from '@/lib/abbonamenti'
 import { AttivaPro } from '@/components/attiva-pro'
 import { ChiusuraPro, ClubIncludePro, Confronto, Domande, Garanzie, PianoPro, SezioneClub, StatoLega, Testata, Vantaggi } from '@/components/vetrina-pro'
 import { MAX_LEGHE_PRO, ioPro, legaPro, oltreLimitePro } from '@/lib/pro'
 import { getPlayers } from '@/lib/matches'
-import { Card, Loading } from '@/components/ui'
+import { Card } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 
 export default function ProPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Vetrina />
-    </Suspense>
+    </>
   )
 }
 

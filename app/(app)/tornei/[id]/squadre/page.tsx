@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { salvaSquadreTorneo } from '@/app/actions'
 import { displayName, isAllenatore, requireIn } from '@/lib/player'
 import { getPlayers } from '@/lib/matches'
@@ -9,7 +8,7 @@ import { avatarUrl } from '@/lib/image'
 import { getTorneo, puoCreareTornei } from '@/lib/tornei'
 import { ActionForm } from '@/components/action-form'
 import { PillSalva } from '@/components/pill-salva'
-import { Card, Field, Loading, PageTitle, inputClass } from '@/components/ui'
+import { Card, Field, PageTitle, inputClass } from '@/components/ui'
 import { SquadreEditor } from '../../squadre-editor'
 import { getT } from '@/lib/lingua'
 
@@ -19,9 +18,9 @@ export default async function SquadreTorneoPage({ params }: PageProps<'/tornei/[
   return (
     <>
       <PageTitle>{t('Squadre del torneo')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Editor params={params} />
-      </Suspense>
+      </>
     </>
   )
 }

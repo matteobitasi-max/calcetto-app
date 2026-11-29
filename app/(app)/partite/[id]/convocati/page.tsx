@@ -1,13 +1,12 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { salvaConvocati } from '@/app/actions'
 import { displayName, isAllenatore, requireIn } from '@/lib/player'
 import { conSelezione, getMatch, getPlayers } from '@/lib/matches'
 import { MOTIVI_INDISPONIBILE, indisponibileIl } from '@/lib/roster'
 import { isoToRomeLocal } from '@/lib/dates'
 import { getT } from '@/lib/lingua'
-import { Loading, PageTitle } from '@/components/ui'
+import { PageTitle } from '@/components/ui'
 import { ScegliConvocati, type Candidato } from '@/components/scegli-convocati'
 
 // Leghe "Squadra": l'allenatore sceglie chi convocare per la partita.
@@ -16,9 +15,9 @@ export default async function ConvocatiPage({ params }: PageProps<'/partite/[id]
   return (
     <>
       <PageTitle>📋 {t('Scegli i convocati')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Elenco params={params} />
-      </Suspense>
+      </>
     </>
   )
 }

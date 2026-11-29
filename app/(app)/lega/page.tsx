@@ -14,7 +14,7 @@ import { LegaNomeLogo } from '@/components/lega-nome-logo'
 import { PillSalva } from '@/components/pill-salva'
 import { SatispaySetup } from '@/components/satispay-setup'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Field, Loading, PageTitle, buttonClass, inputClass } from '@/components/ui'
+import { Card, Field, PageTitle, buttonClass, inputClass } from '@/components/ui'
 import { TipoLega } from '@/components/tipo-lega'
 import { getT } from '@/lib/lingua'
 
@@ -23,9 +23,9 @@ export default async function LegaPage() {
   return (
     <>
       <PageTitle>{t('Impostazioni lega')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Impostazioni />
-      </Suspense>
+      </>
     </>
   )
 }

@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { addDays, isoToRomeLocal } from '@/lib/dates'
 import { rispondiRichiesta, togliBlocco } from '@/app/centro-actions'
 import { ColonnaSlot, PannelloSelezione } from '@/components/planning-selezione'
@@ -7,15 +6,14 @@ import { Agenda } from '@/components/agenda-centro'
 import { ScorriGiorni } from '@/components/scorri-giorni'
 import { SubmitButton } from '@/components/submit-button'
 import { blocchiTra, campiAttivi, giornoISO, incassato as incassoDi, metodoAbituale, oreAperte, orarioDel, richiesteInAttesa, hhmm, minuti, oggiRoma, prenotazioniTra, requireCentro, type CampoCentro, type Prenotazione } from '@/lib/centro'
-import { Loading } from '@/components/ui'
 
 // La pagina principale del gestionale: il planning di un giorno, con i campi in colonna e le ore in riga.
 // Uno spazio libero si tocca per prenotare; una prenotazione si tocca per vederla, incassarla o spostarla.
 export default function CalendarioCentroPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Planning searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

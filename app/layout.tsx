@@ -1,3 +1,4 @@
+import { BarraNavigazione } from '@/components/barra-navigazione'
 import { Conferme } from "@/components/conferma";
 import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SwipeIndietro />
             <RitornoAccesso />
             <SenzaConnessione />
+            <BarraNavigazione />
             {children}
           </ConLingua>
         </Suspense>

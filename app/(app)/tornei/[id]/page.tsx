@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { displayName, membroDi } from '@/lib/player'
 import { getPartiteTorneo, type Match } from '@/lib/matches'
 import { getTorneo, iscrizioniAperte, puoCreareTornei } from '@/lib/tornei'
@@ -9,13 +9,13 @@ import { nomeTurno, tabellone, type Incrocio } from '@/lib/tabellone'
 import { getT } from '@/lib/lingua'
 import type { T } from '@/lib/i18n'
 import { avatarUrl } from '@/lib/image'
-import { Card, Loading, StatoBadge } from '@/components/ui'
+import { Card, StatoBadge } from '@/components/ui'
 
 export default function TorneoPage({ params }: PageProps<'/tornei/[id]'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Torneo params={params} />
-    </Suspense>
+    </>
   )
 }
 

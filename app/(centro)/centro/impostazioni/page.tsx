@@ -1,4 +1,3 @@
-import { Suspense } from 'react'
 import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaAnnullamento, salvaOreIntere, salvaPagamentoCentro, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
 import { NotificheToggle } from '@/components/notifiche-toggle'
 import { codiceCollegamento, telegramAttivo, usernameBot } from '@/lib/telegram'
@@ -10,14 +9,14 @@ import { ActionForm } from '@/components/action-form'
 import { CampoInput } from '@/components/campo-input'
 import { PillSalva } from '@/components/pill-salva'
 import { SubmitButton } from '@/components/submit-button'
-import { Field, Loading, inputClass } from '@/components/ui'
+import { Field, inputClass } from '@/components/ui'
 
 // Impostazioni del centro: nome, indirizzo, orari; i campi con tipo e prezzo orario; chi lo gestisce.
 export default function ImpostazioniCentroPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Impostazioni />
-    </Suspense>
+    </>
   )
 }
 

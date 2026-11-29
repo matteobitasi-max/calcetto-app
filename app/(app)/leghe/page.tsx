@@ -1,10 +1,9 @@
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { aggiungimiAllaLega, scegliLega } from '@/app/actions'
 import { SubmitButton } from '@/components/submit-button'
 import { getCurrentPlayer, getMemberships, getTutteLeLeghe, isTitolare } from '@/lib/player'
 import { avatarUrl } from '@/lib/image'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 
 // Super admin: tutte le leghe dell'app. Il titolare entra in qualsiasi lega con i poteri
@@ -14,9 +13,9 @@ export default async function LeghePage() {
   return (
     <>
       <PageTitle>👑 {t('Tutte le leghe')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Elenco />
-      </Suspense>
+      </>
     </>
   )
 }

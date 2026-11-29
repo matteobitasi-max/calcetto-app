@@ -1,11 +1,10 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { getCurrentPlayer, getMemberships } from '@/lib/player'
 import { EtichettaClub, PillScelta } from '@/components/pill-scelta'
 import { getTornei, puoCreareTornei } from '@/lib/tornei'
 import { sanity } from '@/lib/sanity'
 import { percorsoModello } from '@/lib/modello'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 import { ImportaGiocatori, type LegaImport } from './importa-giocatori'
 
@@ -16,9 +15,9 @@ export default async function ImportaPage({ searchParams }: PageProps<'/giocator
   return (
     <>
       <PageTitle>📥 {t('Importa')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Importa searchParams={searchParams} />
-      </Suspense>
+      </>
     </>
   )
 }

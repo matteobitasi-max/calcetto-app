@@ -1,20 +1,19 @@
 import { redirect } from 'next/navigation'
-import { Suspense } from 'react'
 import { salvaAccount } from '@/app/actions'
 import { getMemberships, getUtente } from '@/lib/player'
 import { ActionForm } from '@/components/action-form'
 import { CampiProfilo } from '@/components/campi-profilo'
 import { CampiConsensi } from '@/components/campi-consensi'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Loading, buttonClass } from '@/components/ui'
+import { Card, buttonClass } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 
 // Al primo accesso: foto, nome, ruolo, piede e data di nascita, prima di entrare (una volta sola).
 export default function CompletaProfiloPage({ searchParams }: PageProps<'/completa-profilo'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Completa searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

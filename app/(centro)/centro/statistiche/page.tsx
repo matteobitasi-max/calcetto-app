@@ -1,16 +1,14 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { numeriMese, prenotazioniTra, requireCentro } from '@/lib/centro'
-import { Loading } from '@/components/ui'
 import { romeLocalToISO } from '@/lib/dates'
 
 // Statistiche del mese: quanto sono occupati i campi, quanto si è incassato, quali campi, giorni e fasce
 // orarie rendono di più (e quali restano vuoti), i clienti più fedeli. Confronto con il mese prima.
 export default function StatisticheCentroPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Statistiche searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

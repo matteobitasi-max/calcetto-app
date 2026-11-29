@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { salvaFormazioneTitolare } from '@/app/actions'
 import { displayName, isAllenatore, requireIn } from '@/lib/player'
 import { getMatch, presenti } from '@/lib/matches'
@@ -9,7 +8,7 @@ import { forza } from '@/lib/teams'
 import { avatarUrl } from '@/lib/image'
 import { getT } from '@/lib/lingua'
 import { formaDellaLega, ioPro } from '@/lib/pro'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { EditorFormazione, type Candidato } from '@/components/editor-formazione'
 
 // Club: la formazione titolare della partita, con il modulo, tra chi è in lista.
@@ -18,9 +17,9 @@ export default async function FormazionePage({ params }: PageProps<'/partite/[id
   return (
     <>
       <PageTitle>🧢 {t('Formazione')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Editor params={params} />
-      </Suspense>
+      </>
     </>
   )
 }

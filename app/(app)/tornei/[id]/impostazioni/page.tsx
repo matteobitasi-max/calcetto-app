@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { chiudiIscrizioni, eliminaTorneo, invitoTorneo, salvaTorneo } from '@/app/actions'
 import { requireIn } from '@/lib/player'
 import { getTorneo, iscrizioniAperte, puoCreareTornei } from '@/lib/tornei'
@@ -9,7 +8,7 @@ import { ActionForm } from '@/components/action-form'
 import { CodiceInvito, InvitoLink } from '@/components/invito-link'
 import { PillSalva } from '@/components/pill-salva'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Field, Loading, PageTitle, buttonClass, inputClass } from '@/components/ui'
+import { Card, Field, PageTitle, buttonClass, inputClass } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 
 // Le impostazioni del torneo, come quelle della lega: dati del torneo, invito, squadre e iscrizioni.
@@ -18,9 +17,9 @@ export default async function ImpostazioniTorneoPage({ params }: PageProps<'/tor
   return (
     <>
       <PageTitle>{t('Impostazioni torneo')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Impostazioni params={params} />
-      </Suspense>
+      </>
     </>
   )
 }

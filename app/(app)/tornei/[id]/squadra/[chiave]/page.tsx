@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { creaLinkSquadra, salvaMiaSquadra } from '@/app/actions'
 import { displayName, membroDi } from '@/lib/player'
 import { getPlayers } from '@/lib/matches'
@@ -11,16 +10,16 @@ import { ActionForm } from '@/components/action-form'
 import { InvitoLink } from '@/components/invito-link'
 import { PillSalva } from '@/components/pill-salva'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Field, Loading, buttonClass, inputClass } from '@/components/ui'
+import { Card, Field, buttonClass, inputClass } from '@/components/ui'
 import { FotoSquadra } from '../../../squadre-editor'
 import { getT } from '@/lib/lingua'
 
 // La squadra di un torneo: il capitano (e gli organizzatori) invita i compagni, cambia nome e foto, toglie giocatori.
 export default function SquadraPage({ params }: PageProps<'/tornei/[id]/squadra/[chiave]'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Squadra params={params} />
-    </Suspense>
+    </>
   )
 }
 

@@ -1,21 +1,20 @@
 import { redirect } from 'next/navigation'
-import { Suspense } from 'react'
 import { creaCentro } from '@/app/centro-actions'
 import { getMioCentro } from '@/lib/centro'
 import { ricercaCampiAttiva } from '@/lib/google-maps'
 import { ActionForm } from '@/components/action-form'
 import { CampoInput } from '@/components/campo-input'
 import { SubmitButton } from '@/components/submit-button'
-import { Field, Loading, inputClass } from '@/components/ui'
+import { Field, inputClass } from '@/components/ui'
 import { GruppiCampi } from '@/components/gruppi-campi'
 
 // Primo accesso come centro sportivo: nome, posizione e i campi (quanti, di che tipo, a che prezzo).
 // Il resto (nomi dei campi, orari, collaboratori) si sistema dopo nelle impostazioni.
 export default function NuovoCentroPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Nuovo />
-    </Suspense>
+    </>
   )
 }
 

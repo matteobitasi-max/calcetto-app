@@ -207,3 +207,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .wrap-entra { animation: none; }
 }
+
+/* barra di caricamento in cima durante il passaggio a un'altra pagina (components/barra-navigazione.tsx):
+   compare dopo un attimo (le pagine veloci non la mostrano) e avanza rallentando */
+.barra-navigazione {
+  width: 0;
+  opacity: 0;
+  animation: barra-navigazione 6s cubic-bezier(0.1, 0.7, 0.2, 1) 120ms forwards;
+}
+@keyframes barra-navigazione {
+  0% { width: 0; opacity: 1; }
+  15% { width: 45%; opacity: 1; }
+  100% { width: 92%; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra-navigazione { animation: none; width: 100%; opacity: 0.8; }
+}

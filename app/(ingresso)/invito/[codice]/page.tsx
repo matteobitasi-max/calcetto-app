@@ -1,21 +1,20 @@
 import Link from 'next/link'
 import { VaiA } from '@/components/vai-a'
 import { InvitoSenzaAccesso } from '@/components/invito-app'
-import { Suspense } from 'react'
 import { scegliLega, uniscitiConInvito } from '@/app/actions'
 import { membroDi, getUtente } from '@/lib/player'
 import { sanity } from '@/lib/sanity'
 import { avatarUrl } from '@/lib/image'
 import type { SanityImage } from '@/lib/roster'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Loading, buttonClass } from '@/components/ui'
+import { Card, buttonClass } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 
 export default function InvitoPage({ params }: PageProps<'/invito/[codice]'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Invito params={params} />
-    </Suspense>
+    </>
   )
 }
 

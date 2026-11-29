@@ -1,16 +1,14 @@
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { datiWrap, stagioneMia } from '@/lib/wrap'
 import { avatarUrl } from '@/lib/image'
-import { Loading } from '@/components/ui'
 import { WrapStorie } from '@/components/wrap-storie'
 
 // Il wrap di una stagione terminata: a schermo intero, come le storie.
 export default function WrapPage({ params }: { params: Promise<{ chiave: string }> }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Wrap params={params} />
-    </Suspense>
+    </>
   )
 }
 

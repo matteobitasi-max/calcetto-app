@@ -1,21 +1,20 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { attivaSerie } from '@/app/actions'
 import { requireAdmin } from '@/lib/player'
 import { descriviSerie, getAllSeries } from '@/lib/series'
 import { sanity } from '@/lib/sanity'
 import { getT } from '@/lib/lingua'
 import { SubmitButton } from '@/components/submit-button'
-import { ButtonLink, Card, Loading, PageTitle, buttonClass } from '@/components/ui'
+import { ButtonLink, Card, PageTitle, buttonClass } from '@/components/ui'
 
 export default async function RicorrentiPage() {
   const t = await getT()
   return (
     <>
       <PageTitle action={<ButtonLink href="/partite/nuova">+ {t('Nuova')}</ButtonLink>}>{t('Partite ricorrenti')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Elenco />
-      </Suspense>
+      </>
     </>
   )
 }

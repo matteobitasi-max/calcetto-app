@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Suspense } from 'react'
 import { SignOutButton } from '@clerk/nextjs'
 import { salvaAccount } from '@/app/actions'
 import { getMemberships, getUtente } from '@/lib/player'
@@ -11,7 +10,7 @@ import { EliminaAccount } from '@/components/elimina-account'
 import { PillSalva } from '@/components/pill-salva'
 import { StravaAccount } from '@/components/strava-account'
 import { getCollegamento, stravaConfigurato } from '@/lib/strava'
-import { Card, Field, Loading, buttonClass, inputClass } from '@/components/ui'
+import { Card, Field, buttonClass, inputClass } from '@/components/ui'
 import { ScegliLingua } from '@/components/scegli-lingua'
 import { getT } from '@/lib/lingua'
 
@@ -19,9 +18,9 @@ import { getT } from '@/lib/lingua'
 // privacy e contatti, uscita ed eliminazione dell'account.
 export default function AccountPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Account />
-    </Suspense>
+    </>
   )
 }
 

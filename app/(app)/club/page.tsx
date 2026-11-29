@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { scegliClub } from '@/app/actions'
 import { getUtente, requireIn, requirePlayer } from '@/lib/player'
 import { chiaviRevenueCat, mioClub, pagamentiConfigurati } from '@/lib/abbonamenti'
@@ -7,15 +6,15 @@ import { MAX_LEGHE_CLUB } from '@/lib/entitlement'
 import { sanity } from '@/lib/sanity'
 import { AttivaPro } from '@/components/attiva-pro'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Loading, buttonClass } from '@/components/ui'
+import { Card, buttonClass } from '@/components/ui'
 import { EtichettaClub } from '@/components/pill-scelta'
 import { getT } from '@/lib/lingua'
 
 export default function ClubPage({ searchParams }: PageProps<'/club'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Vetrina searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

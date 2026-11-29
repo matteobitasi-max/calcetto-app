@@ -1,18 +1,17 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { getCurrentPlayer, getMemberships, requireIn } from '@/lib/player'
 import { avatarUrl } from '@/lib/image'
 import { Admin, Stemma } from '@/components/lega-menu'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { ImportaCalendario } from '@/components/importa-calendario'
 import { getT } from '@/lib/lingua'
 
 // Importa un calendario esterno (.ics o link) e sceglie quali eventi diventano partite o allenamenti.
 export default function ImportaPage({ searchParams }: PageProps<'/calendario/importa'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Importa searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

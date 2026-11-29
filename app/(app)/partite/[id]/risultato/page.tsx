@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { AggiornaAllApertura } from '@/components/aggiorna-all-apertura'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { salvaRisultato } from '@/app/actions'
 import { displayName, iniziali, requireIn, type Player } from '@/lib/player'
 import { getMatch, risultatoDa } from '@/lib/matches'
@@ -9,7 +8,7 @@ import { avatarUrl } from '@/lib/image'
 import { getT } from '@/lib/lingua'
 import { nomeSquadra } from '@/lib/teams'
 import { Countdown } from '@/components/countdown'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { RisultatoEditor, type Giocatore } from './risultato-editor'
 
 export default async function RisultatoPage({ params }: PageProps<'/partite/[id]/risultato'>) {
@@ -17,9 +16,9 @@ export default async function RisultatoPage({ params }: PageProps<'/partite/[id]
   return (
     <>
       <PageTitle>{t('Risultato')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Editor params={params} />
-      </Suspense>
+      </>
     </>
   )
 }

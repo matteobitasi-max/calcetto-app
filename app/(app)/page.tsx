@@ -15,7 +15,7 @@ import { nomeSquadra } from '@/lib/teams'
 import { indisponibileIl } from '@/lib/roster'
 import { isoToRomeLocal } from '@/lib/dates'
 import { assicuraRicorrenze } from '@/lib/series'
-import { Card, Loading, StatoBadge } from '@/components/ui'
+import { Card, StatoBadge } from '@/components/ui'
 import { PillNuovaPartita } from '@/components/pill-nuova-partita'
 import { AzioniHome } from '@/components/azioni-home'
 import { Countdown } from '@/components/countdown'
@@ -30,9 +30,9 @@ import { avatarUrl } from '@/lib/image'
 
 export default function Home() {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Partite />
-    </Suspense>
+    </>
   )
 }
 

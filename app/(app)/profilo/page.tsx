@@ -1,16 +1,15 @@
-import { Suspense } from 'react'
 import { requirePlayer } from '@/lib/player'
 import Link from 'next/link'
-import { Card, Loading } from '@/components/ui'
+import { Card } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 import { ProfiloGiocatore } from '../giocatori/profilo-giocatore'
 
 // Il mio profilo: pagina a sé (non dentro "Rosa"), con la mia scheda nella lega attiva.
 export default function ProfiloPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <MioProfilo />
-    </Suspense>
+    </>
   )
 }
 

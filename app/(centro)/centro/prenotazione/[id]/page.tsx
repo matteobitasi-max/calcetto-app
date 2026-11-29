@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { NOME_METODO, campiAttivi, getPrenotazione, metodoAbituale, requireCentro } from '@/lib/centro'
 import { IncassoRapido } from '@/components/incasso-rapido'
 import { sanity } from '@/lib/sanity'
@@ -8,14 +7,14 @@ import { ActionForm } from '@/components/action-form'
 import { annullaPrenotazione, rispondiRichiesta, salvaPrenotazione, spostaSuCampo, togliPagamento } from '@/app/centro-actions'
 import { PrenotazioneForm } from '@/components/prenotazione-form'
 import { SubmitButton } from '@/components/submit-button'
-import { Loading, inputClass } from '@/components/ui'
+import { inputClass } from '@/components/ui'
 import { isoToRomeLocal } from '@/lib/dates'
 
 export default function PrenotazionePage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Dettaglio params={params} />
-    </Suspense>
+    </>
   )
 }
 

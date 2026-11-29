@@ -1,12 +1,11 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { displayName, isAllenatore, getCurrentPlayer, getMemberships, requireAdmin, requireIn } from '@/lib/player'
 import { getPlayers } from '@/lib/matches'
 import { forza } from '@/lib/teams'
 import { puoCreareTornei } from '@/lib/tornei'
 import { avatarUrl } from '@/lib/image'
 import { Admin, Stemma } from '@/components/lega-menu'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { TorneoForm } from './torneo-form'
 import { getT } from '@/lib/lingua'
 
@@ -15,9 +14,9 @@ export default async function NuovoTorneoPage({ searchParams }: PageProps<'/torn
   return (
     <>
       <PageTitle>🏆 {t('Nuovo torneo')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Form searchParams={searchParams} />
-      </Suspense>
+      </>
     </>
   )
 }

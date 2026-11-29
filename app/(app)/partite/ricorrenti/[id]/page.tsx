@@ -1,5 +1,4 @@
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { annullaPrenotazioneFissa, rinnovaPrenotazioneFissa, salvaSerie } from '@/app/actions'
 import { getUtente, requireIn } from '@/lib/player'
 import { mieiCentri } from '@/lib/preferiti'
@@ -11,7 +10,7 @@ import { MAX_ALLENAMENTO } from '@/lib/limiti'
 import { DatePicker } from '@/components/date-picker'
 import { DURATE_FINESTRA } from '@/lib/limiti'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Field, Loading, PageTitle, buttonClass, inputClass } from '@/components/ui'
+import { Card, Field, PageTitle, buttonClass, inputClass } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 import { campiUsati } from '@/lib/matches'
 import { CampoInput } from '@/components/campo-input'
@@ -22,9 +21,9 @@ export default async function ModificaSeriePage({ params }: PageProps<'/partite/
   return (
     <>
       <PageTitle>{t('Modifica partita ricorrente')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Form params={params} />
-      </Suspense>
+      </>
     </>
   )
 }

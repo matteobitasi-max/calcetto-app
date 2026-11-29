@@ -1,18 +1,17 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { salvaPartita } from '@/app/actions'
 import { getCurrentPlayer, getMemberships, requireAdmin, requireIn } from '@/lib/player'
 import { avatarUrl } from '@/lib/image'
 import { Admin, Stemma } from '@/components/lega-menu'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 import { MatchForm } from '../match-form'
 
 export default function NuovaPartitaPage({ searchParams }: PageProps<'/partite/nuova'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Form searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

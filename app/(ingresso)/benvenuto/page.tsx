@@ -1,21 +1,20 @@
 import Link from 'next/link'
 import { VaiA } from '@/components/vai-a'
 import { RiprendiInvito } from '@/components/invito-app'
-import { Suspense } from 'react'
 import { scegliLega, uniscitiConCodice } from '@/app/actions'
 import { CreaLega } from '@/components/crea-lega'
 import { EsciLega } from '@/components/esci-lega'
 import { getCurrentPlayer, getMemberships, getUtente, isTitolare } from '@/lib/player'
 import { ActionForm } from '@/components/action-form'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Loading, buttonClass, inputClass } from '@/components/ui'
+import { Card, buttonClass, inputClass } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 
 export default function BenvenutoPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Benvenuto />
-    </Suspense>
+    </>
   )
 }
 

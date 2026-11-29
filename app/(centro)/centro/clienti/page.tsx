@@ -1,15 +1,13 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { clientiDa, codiceCliente, prenotazioniCentroTutte, requireCentro, type Cliente } from '@/lib/centro'
-import { Loading } from '@/components/ui'
 
 // I clienti del centro, ricavati dalle prenotazioni: quante volte prenotano, quanto spendono, quanto devono
 // ancora pagare, l'ultima e la prossima volta, se prenotano dall'app. Cerca e ordina.
 export default function ClientiPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Clienti searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

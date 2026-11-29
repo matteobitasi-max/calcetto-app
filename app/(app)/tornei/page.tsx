@@ -1,20 +1,19 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { getMemberships, requirePlayer } from '@/lib/player'
 import { getTorneiDelleLeghe, puoCreareTornei } from '@/lib/tornei'
 import { avatarUrl } from '@/lib/image'
 import { Stemma } from '@/components/lega-menu'
 import { PallinoAdmin } from '@/components/pallino-admin'
-import { Card, Loading, PageTitle } from '@/components/ui'
+import { Card, PageTitle } from '@/components/ui'
 import { buttonClass } from '@/components/ui-classes'
 import { getT } from '@/lib/lingua'
 
 // I miei tornei: quelli di tutte le mie leghe, non solo della lega attiva. Prima quelli in corso.
 export default function TorneiPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Elenco />
-    </Suspense>
+    </>
   )
 }
 

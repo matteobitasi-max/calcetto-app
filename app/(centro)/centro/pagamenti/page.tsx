@@ -1,17 +1,15 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
 import { NOME_METODO, cassa, conIncassiTra, daIncassare, metodoAbituale, requireCentro, residuo, type Prenotazione } from '@/lib/centro'
 import { IncassoRapido } from '@/components/incasso-rapido'
-import { Loading } from '@/components/ui'
 import { romeLocalToISO } from '@/lib/dates'
 
 // Pagamenti: in alto quello che c'è da incassare (prenotazioni già giocate e non pagate), con l'incasso a un
 // tocco; sotto gli incassi del mese, divisi per metodo.
 export default function PagamentiPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Pagamenti searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

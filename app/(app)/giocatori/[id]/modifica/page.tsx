@@ -1,18 +1,17 @@
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { salvaGiocatore } from '@/app/actions'
 import { displayName, requireIn } from '@/lib/player'
 import { getPlayer } from '@/lib/matches'
-import { Loading, PageTitle } from '@/components/ui'
+import { PageTitle } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 import { PlayerForm } from '../../player-form'
 import { AggiornaAllApertura } from '@/components/aggiorna-all-apertura'
 
 export default function ModificaGiocatorePage({ params }: PageProps<'/giocatori/[id]/modifica'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Form params={params} />
-    </Suspense>
+    </>
   )
 }
 

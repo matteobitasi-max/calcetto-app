@@ -1,16 +1,14 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { NOME_METODO, chiaveDaCodice, clientiDa, prenotazioniCentroTutte, requireCentro } from '@/lib/centro'
 import { numeroWhatsApp } from '@/components/agenda-centro'
-import { Loading } from '@/components/ui'
 
 // La scheda di un cliente: contatti, numeri (prenotazioni, spesa, da incassare, annullate) e lo storico.
 export default function ClientePage({ params }: { params: Promise<{ codice: string }> }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Scheda params={params} />
-    </Suspense>
+    </>
   )
 }
 

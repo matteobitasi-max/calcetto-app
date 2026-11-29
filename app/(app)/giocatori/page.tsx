@@ -1,8 +1,7 @@
-import { Suspense } from 'react'
 import { displayName, mioInCima, overall, requirePlayer, type Player } from '@/lib/player'
 import { getPlayers, getUpcomingMatches } from '@/lib/matches'
 import { getT } from '@/lib/lingua'
-import { ButtonLink, Card, Loading, PageTitle, PlayerRow, buttonClass } from '@/components/ui'
+import { ButtonLink, Card, PageTitle, PlayerRow, buttonClass } from '@/components/ui'
 import { COLONNE_ORDINE, righeRosa, type Ordine } from '@/lib/rosa-tabella'
 import { RosaTabella } from './rosa-tabella'
 import { SwipeRiga } from '@/components/swipe-riga'
@@ -13,9 +12,9 @@ import { formaDellaLega, ioPro, legaPro } from '@/lib/pro'
 
 export default function GiocatoriPage({ searchParams }: PageProps<'/giocatori'>) {
   return (
-    <Suspense fallback={<Loading />}>
+    <>
       <Rosa searchParams={searchParams} />
-    </Suspense>
+    </>
   )
 }
 

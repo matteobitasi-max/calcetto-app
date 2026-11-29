@@ -1,11 +1,10 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Suspense } from 'react'
 import { unisciSchede } from '@/app/actions'
 import { displayName, requireIn } from '@/lib/player'
 import { getPlayer, getPlayers } from '@/lib/matches'
 import { SubmitButton } from '@/components/submit-button'
-import { Card, Loading, PageTitle, PlayerRow, buttonClass } from '@/components/ui'
+import { Card, PageTitle, PlayerRow, buttonClass } from '@/components/ui'
 import { getT } from '@/lib/lingua'
 
 export default async function UnisciPage({ params }: PageProps<'/giocatori/[id]/unisci'>) {
@@ -13,9 +12,9 @@ export default async function UnisciPage({ params }: PageProps<'/giocatori/[id]/
   return (
     <>
       <PageTitle>{t('Unisci un doppione')}</PageTitle>
-      <Suspense fallback={<Loading />}>
+      <>
         <Scelta params={params} />
-      </Suspense>
+      </>
     </>
   )
 }
