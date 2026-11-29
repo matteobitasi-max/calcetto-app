@@ -62,6 +62,7 @@ export const partite: Record<string, string> = {
   "Avvisa di nuovo": "Erneut benachrichtigen",
   "Aprire adesso le convocazioni e avvisare tutti?": "Anmeldung jetzt öffnen und alle benachrichtigen?",
   "Mandare di nuovo la notifica a tutti?": "Die Benachrichtigung erneut an alle senden?",
+  "Mandare di nuovo la notifica a chi non ha ancora risposto?": "Die Benachrichtigung erneut an alle senden, die noch nicht geantwortet haben?",
   "Giocatori avvisati {data}": "Spieler benachrichtigt {data}",
   "Le formazioni si fanno dopo aver chiuso le convocazioni.": "Die Aufstellungen werden nach dem Schließen der Anmeldung gemacht.",
   "Il tempo per convocarsi è finito: chiudi le convocazioni per fare le squadre, oppure allunga la finestra.": "Die Anmeldezeit ist vorbei: Schließe die Anmeldung, um die Mannschaften zu bilden, oder verlängere das Zeitfenster.",

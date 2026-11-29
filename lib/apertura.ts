@@ -1,7 +1,7 @@
 import 'server-only'
 import { sanity } from './sanity'
 import { conSelezione, getMatch, type Match } from './matches'
-import { inviaAGiocatori, inviaATutti, type PushPayload } from './push'
+import { inviaAGiocatori, type PushPayload } from './push'
 import { getAllSeriesAttive, assicuraRicorrenze } from './series'
 import type { T } from './i18n'
 
@@ -24,9 +24,19 @@ export const messaggioApertura = (match: Match, legaNome: string, chiusura: stri
   tag: match._id,
 })
 
-// A chi va l'avviso: nelle leghe "Squadra" solo ai convocati dall'allenatore, altrimenti a tutta la lega.
-export const inviaApertura = (match: Match, messaggio: (t: T) => PushPayload) =>
-  conSelezione(match) ? inviaAGiocatori(match.convocati ?? [], messaggio, 'convocazioni') : inviaATutti(match.legaId, messaggio, 'convocazioni')
+// A chi va l'avviso: solo a chi non ha ancora risposto (presente, assente o in forse) e non è indisponibile;
+// nelle leghe "Squadra" solo tra i convocati dall'allenatore, altrimenti tra tutta la lega.
+export async function senzaRisposta(match: Match) {
+  const risposto = match.convocazioni.map((c) => c.giocatore?._id).filter((x): x is string => !!x)
+  return sanity.fetch<string[]>(
+    `*[_type == "player" && lega._ref == $lega && attivo != false && !(_id in $risposto)
+      && !(defined(indisponibile) && (!defined(indisponibile.fino) || indisponibile.fino >= $oggi))
+      && (!$soloConvocati || _id in $convocati)]._id`,
+    { lega: match.legaId, risposto, oggi: new Date().toISOString().slice(0, 10), soloConvocati: conSelezione(match), convocati: match.convocati ?? [] },
+  )
+}
+
+export const inviaApertura = async (match: Match, messaggio: (t: T) => PushPayload) => inviaAGiocatori(await senzaRisposta(match), messaggio, 'convocazioni')
 
 export async function avvisiApertura(ora: Date) {
   // le partite delle serie devono esistere già (di solito le crea chi apre l'app; qui anche se nessuno la apre)

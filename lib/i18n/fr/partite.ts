@@ -62,6 +62,7 @@ export const partite: Record<string, string> = {
   "Avvisa di nuovo": "Prévenir à nouveau",
   "Aprire adesso le convocazioni e avvisare tutti?": "Ouvrir les convocations maintenant et prévenir tout le monde ?",
   "Mandare di nuovo la notifica a tutti?": "Renvoyer la notification à tout le monde ?",
+  "Mandare di nuovo la notifica a chi non ha ancora risposto?": "Renvoyer la notification à ceux qui n’ont pas encore répondu ?",
   "Giocatori avvisati {data}": "Joueurs prévenus {data}",
   "Le formazioni si fanno dopo aver chiuso le convocazioni.": "Les compositions se font après la fermeture des convocations.",
   "Il tempo per convocarsi è finito: chiudi le convocazioni per fare le squadre, oppure allunga la finestra.": "Le temps pour s’inscrire est écoulé : ferme les convocations pour faire les équipes, ou prolonge la fenêtre.",

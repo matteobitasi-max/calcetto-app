@@ -502,7 +502,7 @@ function AdminPanel({ match, whatsappUrl, t }: { match: Match; whatsappUrl: stri
           <ApriConvocazioni
             action={apriConvocazioni.bind(null, match._id)}
             label={fin === 'non_ancora' ? `📣 ${t('Apri convocazioni')}` : `🔔 ${t('Avvisa di nuovo')}`}
-            conferma={fin === 'non_ancora' ? t('Aprire adesso le convocazioni e avvisare tutti?') : t('Mandare di nuovo la notifica a tutti?')}
+            conferma={fin === 'non_ancora' ? t('Aprire adesso le convocazioni e avvisare tutti?') : t('Mandare di nuovo la notifica a chi non ha ancora risposto?')}
             whatsappUrl={whatsappUrl}
           />
           {match.notificaInviataIl && (

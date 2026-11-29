@@ -62,6 +62,7 @@ export const partite: Record<string, string> = {
   "Avvisa di nuovo": "Notify again",
   "Aprire adesso le convocazioni e avvisare tutti?": "Open call-ups now and notify everyone?",
   "Mandare di nuovo la notifica a tutti?": "Send the notification to everyone again?",
+  "Mandare di nuovo la notifica a chi non ha ancora risposto?": "Send the notification again to those who haven’t answered yet?",
   "Giocatori avvisati {data}": "Players notified {data}",
   "Le formazioni si fanno dopo aver chiuso le convocazioni.": "Line-ups are made after call-ups close.",
   "Il tempo per convocarsi è finito: chiudi le convocazioni per fare le squadre, oppure allunga la finestra.": "Time to sign up is over: close call-ups to pick the teams, or extend the window.",
