@@ -2,8 +2,9 @@ import { timingSafeEqual } from 'node:crypto'
 import { sanity } from '@/lib/sanity'
 import { inviaAGiocatori } from '@/lib/push'
 import { ENTRO_CHIUSURA_MS, chiudiConvocazioni } from '@/lib/chiusura'
+import { avvisiApertura } from '@/lib/apertura'
 
-// Promemoria 30 minuti prima della chiusura delle convocazioni, a chi non ha ancora risposto,
+// "Convocazioni aperte" all'orario di apertura (lib/apertura.ts), promemoria 30 minuti prima della chiusura delle convocazioni, a chi non ha ancora risposto,
 // e chiusura delle convocazioni scadute (così si possono fare subito le formazioni).
 // Lo chiama ogni 5 minuti un servizio esterno (cron-job.org) con "Authorization: Bearer <CRON_SECRET>".
 // Ogni partita riceve un promemoria per ogni orario di chiusura (se l'organizzatore allunga, si ripete).
@@ -62,9 +63,10 @@ export async function GET(request: Request) {
     ).catch(() => ({ inviate: 0, totali: p.mancanti.length }))
     esiti.push({ partita: p._id, destinatari: p.mancanti.length, ...r })
   }
+  const aperte = await avvisiApertura(ora).catch((e) => (console.error('avvisi apertura', e), []))
   const club = await avvisiScadenzaClub(ora).catch(() => 0)
   const fisse = await avvisiRinnovoFissa(ora).catch(() => 0)
-  return Response.json({ controllate: partite.length, esiti, chiuse, club, fisse })
+  return Response.json({ aperte, controllate: partite.length, esiti, chiuse, club, fisse })
 }
 
 // Prenotazione fissa del campo (partite ricorrenti) che scade entro 14 giorni, con la ricorrenza che continua:

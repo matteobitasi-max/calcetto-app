@@ -22,6 +22,7 @@ import { addDays, daysBetween, isoToRomeLocal, romeLocalToISO } from '@/lib/date
 import { LIMITE_BYTE, leggiIcs, scaricaIcs, type EventoEsterno } from '@/lib/importa-calendario'
 import { inviaAGiocatori, inviaATutti, rimuoviIscrizione, salvaIscrizione, salvaTokenNativo, type PushSub } from '@/lib/push'
 import { chiudiConvocazioni, convocati } from '@/lib/chiusura'
+import { messaggioApertura, inviaApertura } from '@/lib/apertura'
 import { assicuraRicorrenze, getSeries, occurrenceId, rimuoviFutureVuote, type Series } from '@/lib/series'
 import { getTorneo, iscrizioniAperte, puoCreareTornei } from '@/lib/tornei'
 import { VERSIONE_TERMINI, type Consensi } from '@/lib/consensi'
@@ -1219,25 +1220,15 @@ export async function apriConvocazioni(matchId: string): Promise<AvvisoState> {
   const chiusura = stato === 'non_ancora' ? fine : match.chiusuraConvocazioni
   // Prima volta: "Convocazioni aperte" con i dettagli; con le convocazioni già aperte ("Avvisa di nuovo"): il sollecito.
   const messaggio = (t: T) =>
-      stato === 'aperta'
-        ? {
-            title: `📣 ${t('SOLLECITO CONVOCAZIONI')} – ${convocati(match, t)}`,
-            body: `${lega.nome} · ${t.data(match.data, breve)} · ${match.luogo}\n${t('Rispondi entro {data}', { data: t.data(chiusura, breve) })}`,
-            url: `/partite/${matchId}`,
-            tag: matchId,
-          }
-        : {
-            title: match.tipo === 'allenamento' ? `🏃 ${t('Allenamento')} · ${t('Convocazioni aperte')}` : `⚽ ${t('Convocazioni aperte')}`,
-            body: `${lega.nome} · ${t.data(match.data, breve)} · ${match.luogo}\n${
-              match.postiAutomatici ? t('Rispondi entro {data}', { data: t.data(chiusura, breve) }) : t('{n} posti, rispondi entro {data}', { n: match.postiDisponibili, data: t.data(chiusura, breve) })
-            }`,
-            url: `/partite/${matchId}`,
-            tag: matchId,
-          }
-  // leghe "Squadra": l'avviso va solo ai convocati dall'allenatore, non a tutta la rosa
-  const risultato = conSelezione(match)
-    ? await inviaAGiocatori(match.convocati ?? [], messaggio, 'convocazioni')
-    : await inviaATutti(match.legaId, messaggio, 'convocazioni')
+    stato === 'aperta'
+      ? {
+          title: `📣 ${t('SOLLECITO CONVOCAZIONI')} – ${convocati(match, t)}`,
+          body: `${lega.nome} · ${t.data(match.data, breve)} · ${match.luogo}\n${t('Rispondi entro {data}', { data: t.data(chiusura, breve) })}`,
+          url: `/partite/${matchId}`,
+          tag: matchId,
+        }
+      : messaggioApertura(match, lega.nome, chiusura)(t)
+  const risultato = await inviaApertura(match, messaggio)
   refresh()
   return risultato
 }

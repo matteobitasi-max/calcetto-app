@@ -52,6 +52,11 @@ export function getAllSeries(legaId: string) {
   )
 }
 
+// Tutte le serie attive (di tutte le leghe), per il controllo programmato.
+export function getAllSeriesAttive() {
+  return sanity.fetch<Series[]>(`*[_type == "series" && attiva != false && !(_id in path("drafts.**"))]{${seriesFields}}`)
+}
+
 // ID fisso per serie + giorno: generare due volte la stessa partita non crea doppioni.
 export const occurrenceId = (seriesId: string, day: string) => `match-${seriesId}-${day}`
 
