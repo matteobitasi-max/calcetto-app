@@ -5,7 +5,7 @@ import { ENTITLEMENT_CLUB, ENTITLEMENT_PRO, MAX_LEGHE_CLUB } from './entitlement
 // Abbonamenti Pro pagati dentro le app (App Store e Google Play), gestiti da RevenueCat.
 // RevenueCat conosce l'utente con il suo id di Clerk; ogni volta che qualcosa cambia (acquisto, rinnovo,
 // disdetta, scadenza) chiede al server di risincronizzare, e il server riscrive la scheda "abbonamento"
-// con la data di scadenza vera. Le schede create a mano dallo Studio restano a parte.
+// con la data di scadenza vera. Le schede create a mano nell’archivio restano a parte.
 
 export { ENTITLEMENT_PRO }
 

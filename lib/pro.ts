@@ -13,7 +13,7 @@ const COPERTE = `*[_type == "player" && clerkUserId == ^.clerkUserId && isAdmin 
 const ABBONAMENTO_ATTIVO = `_type == "abbonamento" && attivo != false && (!defined(scadenza) || scadenza > now())`
 
 // Versione Pro di una lega: quello che vedono tutti i membri (forma dei giocatori, tornei già creati).
-// È attiva se un organizzatore della lega ha l'abbonamento Pro, o se è accesa dallo Studio (campo "Versione Pro"
+// È attiva se un organizzatore della lega ha l'abbonamento Pro, o se è accesa a mano nell’archivio (campo "Versione Pro"
 // della lega); il titolare dell'app la vede attiva in tutte le leghe per provarla.
 export async function legaPro(legaId: string) {
   const pro = await sanity.fetch<boolean>(
@@ -27,7 +27,7 @@ export async function legaPro(legaId: string) {
 
 // Le funzioni Pro di chi organizza (creare e gestire tornei, approvare i voti, formazioni con la forma):
 // solo per chi ha il suo abbonamento. Chi viene nominato organizzatore in una lega Pro non le riceve.
-// Valgono anche nelle leghe accese dallo Studio e, per provarle, per il titolare dell'app.
+// Valgono anche nelle leghe accese a mano nell’archivio e, per provarle, per il titolare dell'app.
 export async function ioPro(legaId: string) {
   const utente = await getUtente()
   if (!utente) return false
@@ -39,7 +39,7 @@ export async function ioPro(legaId: string) {
   return pro || (await isTitolare())
 }
 
-// Gli organizzatori della lega con le funzioni Pro (tutti, se la lega è accesa dallo Studio).
+// Gli organizzatori della lega con le funzioni Pro (tutti, se la lega è accesa a mano nell’archivio).
 export function organizzatoriPro(legaId: string) {
   return sanity.fetch<string[]>(
     `*[_type == "player" && lega._ref == $id && isAdmin == true && attivo != false

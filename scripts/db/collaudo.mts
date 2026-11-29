@@ -1,5 +1,5 @@
 // Collaudo dell'archivio su Supabase (lib/db/supabase.ts): scritture, conflitti, riferimenti, foto.
-// Modifica i dati su Supabase: dopo, rilanciare scripts/db/copia-da-sanity.mts per rimettere la copia esatta.
+// Modifica i dati su Supabase (aggiunge e poi toglie un campo di prova): da usare solo su una copia di prova.
 //
 //   set -a && . ./.env.local && set +a && npx tsx --conditions=react-server scripts/db/collaudo.mts
 
