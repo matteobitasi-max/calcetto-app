@@ -3,6 +3,8 @@
 import { useEffect, useState, useTransition } from 'react'
 import { useT } from './lingua'
 import { OpzioniCampi, tipoAdatto, type CentroLiberi, type Scelta } from './opzioni-campi'
+import { PosizioneRiga } from './posizione-riga'
+import { usePosizione } from './posizione'
 import { annullaCampoPartita, prenotaCampoPartita, segnaCampoPartita } from '@/app/actions'
 
 type CentroBase = Omit<CentroLiberi, 'perGruppo'>
@@ -39,6 +41,9 @@ export function CampoPartita({
   const [vicini, setVicini] = useState<CentroLiberi[] | null>(null)
   const [errore, setErrore] = useState<string | null>(null)
   const [inCorso, avvia] = useTransition()
+  // i centri vicini: al campo della partita, altrimenti a dove sono io (se consentito), altrimenti alla città
+  const posizione = usePosizione()
+  const qui = posizione.punto
 
   useEffect(() => {
     if (!aperto) return
@@ -52,7 +57,7 @@ export function CampoPartita({
         ? ((await fetch(`/api/centri/liberi?${new URLSearchParams({ centro: c.id, giorno, durata: durataS })}`, { signal: ctrl.signal }).then((r) => r.json())) as { perGruppo?: Record<string, string[]> })
             .perGruppo ?? {}
         : {}
-      const punto = posto ?? citta
+      const punto = posto ?? qui ?? citta
       const v = punto
         ? ((await fetch(`/api/centri/vicini?${new URLSearchParams({ lat: String(punto.lat), lon: String(punto.lon), giorno, durata: durataS, escludi: c?.id ?? '-' })}`, { signal: ctrl.signal }).then((r) =>
             r.json(),
@@ -62,7 +67,7 @@ export function CampoPartita({
       setVicini(v.centri ?? [])
     })().catch(() => {})
     return () => ctrl.abort()
-  }, [aperto, posto, citta, giorno, durata])
+  }, [aperto, posto, qui, citta, giorno, durata])
 
   const scegli = (s: Scelta) =>
     avvia(async () => {
@@ -120,6 +125,7 @@ export function CampoPartita({
             {t('Siete {n} in lista: alle {ora} sono liberi questi campi.', { n: giocatori, ora })}
             {consiglio && haCampo && ` ${t('Per {n} giocatori va bene il campo a {tipo}.', { n: giocatori, tipo: consiglio })}`}
           </p>
+          {!posto && <PosizioneRiga {...posizione} citta={!!citta} />}
           {vicini === null ? (
             <p className="text-xs text-zinc-500">{t('Cerco gli orari liberi…')}</p>
           ) : !centro && vicini.length === 0 ? (

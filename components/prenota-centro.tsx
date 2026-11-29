@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogoC } from './logo-c'
 import { useT } from './lingua'
 import { OpzioniCampi, consigliato, type CentroLiberi, type Scelta } from './opzioni-campi'
+import { PosizioneRiga } from './posizione-riga'
+import { usePosizione } from './posizione'
 
 type CentroBase = Omit<CentroLiberi, 'perGruppo'>
 type Stato = 'prenotato' | 'app' | 'dopo'
@@ -77,7 +79,9 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   const centroOk = posto?.placeId && centro ? centro.centro : null
   const giorno = quando.data.slice(0, 10)
   const ora = quando.data.slice(11, 16)
-  const riferimento = posto?.lat != null && posto.lon != null ? { lat: posto.lat, lon: posto.lon } : citta
+  // i centri vicini: al campo scelto, altrimenti a dove sono io (se l'ho consentito), altrimenti alla città della lega
+  const posizione = usePosizione()
+  const riferimento = posto?.lat != null && posto.lon != null ? { lat: posto.lat, lon: posto.lon } : (posizione.punto ?? citta)
   const chiave = giorno ? `${centroOk?.id ?? '-'}|${giorno}|${quando.durata}|${riferimento ? `${riferimento.lat},${riferimento.lon}` : '-'}` : ''
   // "Prenota su The Cap" si può sempre scegliere: senza un centro scelto si propongono le strutture su The Cap
 
@@ -193,6 +197,7 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
         <>
           {inVigore && <input type="hidden" name="centroId" value={inVigore.centroId} />}
           {inVigore && <input type="hidden" name="gruppoCentro" value={inVigore.gruppo} />}
+          {!(posto?.lat != null) && <PosizioneRiga {...posizione} citta={!!citta} />}
           {!giorno ? (
             <p className="text-xs text-zinc-500">{t('Scegli il giorno della partita per vedere i campi liberi.')}</p>
           ) : !dati ? (

@@ -59,6 +59,11 @@ export default async function PrivacyPage() {
           quel centro a quell&apos;ora, le due vengono collegate: tu vedi lo stato del campo e il centro sa che la prenotazione è tua.
         </li>
         <li>
+          <b>Posizione</b>: solo se tocchi &quot;Usa la mia posizione&quot; e lo consenti, per ordinare i centri sportivi dal più vicino. È
+          arrotondata (circa 100 metri), serve solo per quella ricerca e non viene salvata. La puoi togliere quando vuoi dalle impostazioni
+          del telefono o del browser.
+        </li>
+        <li>
           <b>Cookie tecnici</b>: per mantenere l&apos;accesso, ricordare la lega attiva e se usi l&apos;app come giocatore o come centro
           sportivo. Nessun cookie di profilazione o pubblicità.
         </li>
@@ -171,6 +176,10 @@ function InEnglish() {
           This is health-related data: we process it only with your <b>explicit consent</b>, asked when you turn the feature on and
           withdrawn by turning it off. Health data is never used for advertising or sold. Alternatively from <b>Strava</b> (the distance of the activity recorded during
           the match). For Strava we keep the connection to your account, which you can remove any time from &ldquo;My account&rdquo;.
+        </li>
+        <li>
+          <b>Location</b>: only if you tap &quot;Use my location&quot; and allow it, to sort sports centres by distance. It is rounded
+          (about 100 metres), used only for that search and never stored. You can revoke it at any time in your phone or browser settings.
         </li>
         <li>
           <b>Technical cookies</b>: to keep you signed in and remember your active league and language. No profiling or advertising cookies.

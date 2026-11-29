@@ -72,6 +72,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Per trovare i centri sportivi e i campi liberi più vicini a te. La posizione non viene salvata.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Per scattare la foto del profilo o il logo della lega.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
