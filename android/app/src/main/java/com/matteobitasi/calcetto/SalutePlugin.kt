@@ -8,11 +8,13 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -41,6 +43,10 @@ class SalutePlugin : Plugin() {
         HealthPermission.getReadPermission(DistanceRecord::class),
         HealthPermission.getReadPermission(StepsRecord::class),
     )
+    // Gli allenamenti dell'orologio (es. Garmin "Calcio" o "Corsa"): dalla versione 1.18. Si chiede una volta
+    // sola anche a chi aveva già dato distanza e passi; senza, si legge come prima.
+    private val permessoAllenamenti = HealthPermission.getReadPermission(ExerciseSessionRecord::class)
+    private val preferenze by lazy { context.getSharedPreferences("salute", android.content.Context.MODE_PRIVATE) }
     // Lunghezza di un passo quando non si può calcolare quella della persona (tra camminata e corsa).
     private val metriPerPasso = 0.8
 
@@ -69,10 +75,13 @@ class SalutePlugin : Plugin() {
         val client = HealthConnectClient.getOrCreate(context)
         scope.launch {
             try {
-                if (client.permissionController.getGrantedPermissions().containsAll(permessi)) {
+                val concessi = client.permissionController.getGrantedPermissions()
+                val daChiedereAllenamenti = !concessi.contains(permessoAllenamenti) && !preferenze.getBoolean("allenamenti-chiesti", false)
+                if (concessi.containsAll(permessi) && !daChiedereAllenamenti) {
                     leggi(call, client)
                 } else {
-                    val intent = PermissionController.createRequestPermissionResultContract().createIntent(context, permessi)
+                    preferenze.edit().putBoolean("allenamenti-chiesti", true).apply()
+                    val intent = PermissionController.createRequestPermissionResultContract().createIntent(context, permessi + permessoAllenamenti)
                     startActivityForResult(call, intent, "dopoPermesso")
                 }
             } catch (e: Exception) {
@@ -112,9 +121,39 @@ class SalutePlugin : Plugin() {
         } catch (e: SecurityException) {
             0.0 // permesso dei passi non concesso: resta la distanza
         }
+        // 3. Gli allenamenti dell'orologio a cavallo della partita (da mezz'ora prima a un'ora dopo), con i loro
+        // metri: le regole per contarli (intero o solo la parte dentro l'orario) stanno nel sito (lib/salute.ts)
+        val allenamenti = try {
+            allenamentiVicini(client, inizio, fine)
+        } catch (e: SecurityException) {
+            emptyList() // permesso degli allenamenti non concesso
+        }
+        val lista = JSArray()
+        for ((da, a, m) in allenamenti) lista.put(JSObject().put("inizio", da.toEpochMilli()).put("fine", a.toEpochMilli()).put("metri", m))
+        // per le versioni del sito che non conoscono i dati grezzi: il più alto, come prima
         val metri = maxOf(distanza, daiPassi)
         val fonte = if (metri == 0.0) "nessuna" else if (metri == distanza) "distanza" else "passi"
-        call.resolve(JSObject().put("metri", metri).put("fonte", fonte))
+        call.resolve(
+            JSObject().put("metri", metri).put("fonte", fonte)
+                .put("versione", 2).put("distanza", distanza).put("passi", daiPassi).put("allenamenti", lista),
+        )
+    }
+
+    // Le sessioni di allenamento che toccano la partita (allargata di mezz'ora prima e un'ora dopo) e i metri di
+    // ciascuna: la distanza registrata dalla stessa app durante la sessione, o i suoi passi convertiti in metri.
+    private suspend fun allenamentiVicini(client: HealthConnectClient, inizio: Instant, fine: Instant): List<Triple<Instant, Instant, Double>> {
+        val finestra = TimeRangeFilter.between(inizio.minus(Duration.ofMinutes(30)), fine.plus(Duration.ofMinutes(60)))
+        val sessioni = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, finestra)).records
+        return sessioni.mapNotNull { s ->
+            if (!s.endTime.isAfter(s.startTime)) return@mapNotNull null
+            val origine = setOf(s.metadata.dataOrigin)
+            val durante = TimeRangeFilter.between(s.startTime, s.endTime)
+            val totali = client.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL, StepsRecord.COUNT_TOTAL), durante, origine))
+            val metri = totali[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
+            val passi = totali[StepsRecord.COUNT_TOTAL] ?: 0L
+            val m = if (metri > 0) metri else passi * metriPerPasso
+            if (m > 0) Triple(s.startTime, s.endTime, m) else null
+        }
     }
 
     private suspend fun stimaDaiPassi(client: HealthConnectClient, inizio: Instant, fine: Instant): Double {

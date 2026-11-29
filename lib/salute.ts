@@ -5,7 +5,7 @@ import { conferma } from '@/components/conferma'
 // Plugin nativo "Salute" dell'app: Apple Salute su iPhone (SalutePlugin in AppDelegate.swift),
 // Health Connect su Android (SalutePlugin.kt). Restituisce i metri percorsi tra inizio e fine.
 // Su iPhone `fonte` dice da dove vengono: distanza, allenamento o passi (stima, per chi ha Garmin).
-// Dalla versione 1.6 (build 22) su iPhone restituisce anche i dati grezzi: distanza e passi nell'orario e gli
+// Dalla versione 1.6 (build 22) su iPhone e 1.18 su Android restituisce anche i dati grezzi: distanza e passi nell'orario e gli
 // allenamenti a cavallo della partita. Le regole per contarli stanno qui (metriPartita), così si cambiano dal sito.
 type AllenamentoSalute = { inizio: number; fine: number; metri: number }
 type LetturaSalute = { metri: number; fonte?: string; distanza?: number; passi?: number; allenamenti?: AllenamentoSalute[]; versione?: number }
@@ -47,7 +47,7 @@ type Lettura = { metri: number; fonte?: string; allenamento: boolean; vecchia: b
 
 async function lettura(inizio: number, fine: number): Promise<Lettura> {
   const r = await Salute.distanza({ inizio, fine })
-  // app per iPhone dalla build 22: dati grezzi già calcolati bene, le regole sull'allenamento si applicano qui
+  // app per iPhone dalla build 22 e Android dalla 1.18: dati grezzi già calcolati bene, le regole sull'allenamento si applicano qui
   if ((r.versione ?? 0) >= 2 && Array.isArray(r.allenamenti)) {
     const allenamento = Math.max(0, ...r.allenamenti.map((a) => metriAllenamento(a, inizio, fine)))
     const distanza = r.distanza ?? 0
@@ -56,7 +56,7 @@ async function lettura(inizio: number, fine: number): Promise<Lettura> {
     const fonte = metri === 0 ? 'nessuna' : metri === allenamento ? 'allenamento' : metri === distanza ? 'distanza' : 'passi'
     return { metri, fonte, allenamento: allenamento > 0, vecchia: false }
   }
-  // App di prima (e Android): conta per intero ogni dato che tocca l'orario. Garmin scrive la distanza in pochi
+  // App di prima: conta per intero ogni dato che tocca l'orario. Garmin scrive la distanza in pochi
   // blocchi lunghi (es. tutto il pomeriggio in uno solo): un blocco che finisce poco dopo l'inizio gonfiava i km.
   // Si rilegge la parte centrale della partita: se cala molto più del tempo tolto, il di più veniva dai bordi
   // e vale la lettura centrale (che comprende comunque per intero l'allenamento dell'orologio).
