@@ -50,6 +50,7 @@ export function ColonnaSlot({ campo, nome, apre, slot, altezza }: { campo: strin
       ref={box}
       className="absolute inset-0 cursor-crosshair select-none"
       style={{ touchAction: 'pan-x pan-y' }}
+      data-niente-aggiorna
       onPointerDown={(e) => {
         if (e.button !== 0) return
         // sul telefono il dito scorre la pagina: lì basta un tocco (vedi onPointerUp)
