@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { VaiA } from '@/components/vai-a'
 import { InvitoSenzaAccesso } from '@/components/invito-app'
 import { entraNelTorneo } from '@/app/actions'
-import { membroDi, getUtente } from '@/lib/player'
+import { schedaIn, getUtente } from '@/lib/player'
 import { sanity } from '@/lib/sanity'
 import { avatarUrl } from '@/lib/image'
 import type { SanityImage } from '@/lib/roster'
@@ -69,7 +69,7 @@ async function Invito({ params }: { params: Promise<{ codice: string }> }) {
       </Card>
     )
   }
-  const me = await membroDi(torneo.legaId)
+  const me = await schedaIn(torneo.legaId)
   const mia = me ? torneo.squadre.find((s) => s.giocatori.includes(me._id)) : undefined
   const aperte = iscrizioniAperte(torneo)
 

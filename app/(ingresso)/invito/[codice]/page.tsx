@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { VaiA } from '@/components/vai-a'
 import { InvitoSenzaAccesso } from '@/components/invito-app'
 import { scegliLega, uniscitiConInvito } from '@/app/actions'
-import { membroDi, getUtente } from '@/lib/player'
+import { schedaIn, getUtente } from '@/lib/player'
 import { sanity } from '@/lib/sanity'
 import { avatarUrl } from '@/lib/image'
 import type { SanityImage } from '@/lib/roster'
@@ -40,7 +40,7 @@ async function Invito({ params }: { params: Promise<{ codice: string }> }) {
   }
 
   const utente = await getUtente()
-  const giaDentro = !!utente && !!(await membroDi(lega._id))
+  const giaDentro = !!utente && !!(await schedaIn(lega._id))
   const logo = avatarUrl(lega.logo, 160)
 
   return (

@@ -127,6 +127,13 @@ export async function membroDi(legaId: string | null | undefined) {
   return (await getMemberships()).find((m) => m.lega._id === legaId) ?? (await getOspite(legaId))
 }
 
+// La mia scheda vera in una lega (senza l'accesso da ospite del titolare): per gli inviti, dove chi non è
+// in rosa deve poter entrare come giocatore anche se è il super admin.
+export async function schedaIn(legaId: string | null | undefined) {
+  if (!legaId) return null
+  return (await getMemberships()).find((m) => m.lega._id === legaId) ?? null
+}
+
 // Per le azioni da giocatore (rispondere, pagare, preferenze): l'ospite non è un giocatore.
 export function soloGiocatore<M extends Membro>(m: M) {
   if (m.ospite) throw new Error('Come super admin non sei un giocatore di questa lega')
