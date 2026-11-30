@@ -114,7 +114,8 @@ export function Agenda({
             </Link>
 
             {/* le azioni a un tocco */}
-            <div className="flex flex-wrap gap-1.5 border-t border-stone-100 px-3 py-2 text-sm dark:border-zinc-800">
+            {/* in fondo allineati: il 📞 resta alto come gli altri pulsanti anche quando sopra "Pagato" c'è la riga del parziale */}
+            <div className="flex flex-wrap items-end gap-1.5 border-t border-stone-100 px-3 py-2 text-sm dark:border-zinc-800">
               {richiesta ? (
                 <>
                   <form action={rispondiRichiesta.bind(null, p._id, true)} className="flex-1">
@@ -145,7 +146,8 @@ export function Agenda({
                     </a>
                   )}
                   {!p.pagato && (
-                    <div className="min-w-0 flex-1">
+                    // se non c'è posto accanto a 📞 e Promemoria, "✓ Pagato" va a capo intero (non si schiaccia)
+                    <div className="min-w-[13rem] flex-1">
                       <IncassoRapido p={p} abituale={abituale} compatto />
                     </div>
                   )}
