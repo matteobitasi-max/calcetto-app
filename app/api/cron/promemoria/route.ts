@@ -3,6 +3,7 @@ import { sanity } from '@/lib/sanity'
 import { inviaAGiocatori } from '@/lib/push'
 import { ENTRO_CHIUSURA_MS, chiudiConvocazioni } from '@/lib/chiusura'
 import { avvisiApertura } from '@/lib/apertura'
+import { sincronizzaTutti } from '@/lib/google-calendar'
 
 // "Convocazioni aperte" all'orario di apertura (lib/apertura.ts), promemoria 30 minuti prima della chiusura delle convocazioni, a chi non ha ancora risposto,
 // e chiusura delle convocazioni scadute (così si possono fare subito le formazioni).
@@ -64,9 +65,11 @@ export async function GET(request: Request) {
     esiti.push({ partita: p._id, destinatari: p.mancanti.length, ...r })
   }
   const aperte = await avvisiApertura(ora).catch((e) => (console.error('avvisi apertura', e), []))
+  // i centri collegati a Google Calendar: prenotazioni verso Google, impegni di Google che bloccano gli orari
+  const google = await sincronizzaTutti().catch((e) => (console.error('google calendar', e), []))
   const club = await avvisiScadenzaClub(ora).catch(() => 0)
   const fisse = await avvisiRinnovoFissa(ora).catch(() => 0)
-  return Response.json({ aperte, controllate: partite.length, esiti, chiuse, club, fisse })
+  return Response.json({ aperte, google: google.length, controllate: partite.length, esiti, chiuse, club, fisse })
 }
 
 // Prenotazione fissa del campo (partite ricorrenti) che scade entro 14 giorni, con la ricorrenza che continua:

@@ -11,7 +11,7 @@ export default async function PrivacyPage() {
   return (
     <>
       <h1>Informativa sulla privacy</h1>
-      <p>Ultimo aggiornamento: 28 novembre 2026.</p>
+      <p>Ultimo aggiornamento: 30 novembre 2026.</p>
       <p>
         TheCap è un&apos;app per organizzare partite di calcetto tra amici: convocazioni, formazioni, risultati e quote. Il titolare del
         trattamento è <b>{TITOLARE}</b>, contattabile a <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>.
@@ -81,7 +81,7 @@ export default async function PrivacyPage() {
         <li>
           <b>Clerk</b> (accesso e account) · <b>Supabase</b> (archivio dei dati, server in UE) · <b>Vercel</b> (server dell&apos;app) ·{' '}
           <b>Google Maps Platform</b> (ricerca dei campi sulla mappa) · <b>Telegram</b> (solo per i centri sportivi che collegano una
-          chat per ricevere gli avvisi) ·{' '}
+          chat per ricevere gli avvisi) · <b>Google Calendar</b> (solo per i centri che lo collegano) ·{' '}
           <b>Google Firebase</b> e i servizi di notifica di <b>Apple</b> e <b>Google</b> (notifiche) · <b>Strava</b> (solo se lo
           colleghi, per i km) · <b>YouTube</b> (solo per le interviste video, se l&apos;organizzatore collega una playlist) ·{' '}
           <b>Apple</b> e <b>Google</b> con <b>RevenueCat</b> (abbonamento Pro).
@@ -119,6 +119,23 @@ export default async function PrivacyPage() {
           esercitare i diritti su questi dati, i clienti si rivolgono al centro; noi lo aiutiamo a rispondere.
         </li>
         <li>
+          <b>Google Calendar</b> (solo se il centro lo collega): con il permesso dato su Google, The Cap scrive nel calendario principale
+          dell&apos;account scelto un evento per ogni prenotazione (campo, cliente, telefono, stato e pagamento) e lo aggiorna o lo toglie
+          quando la prenotazione cambia; legge gli impegni dei prossimi 60 giorni (orari e titolo) solo per bloccare quegli orari alle
+          prenotazioni dall&apos;app, se il centro lo sceglie. Conserviamo cifrato il codice di accesso dato da Google, e solo per questo. Non
+          usiamo questi dati per pubblicità, non li vendiamo né li condividiamo, e nessuno li legge, salvo per sicurezza o per obbligo di
+          legge. L&apos;uso dei dati ricevuti dalle API di Google rispetta la{' '}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
+            Google API Services User Data Policy
+          </a>
+          , compresi i requisiti di Limited Use. Scollegando (Impostazioni del gestionale) cancelliamo il codice di accesso, gli impegni
+          copiati e gli eventi futuri creati da The Cap; il permesso si può togliere anche da{' '}
+          <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">
+            myaccount.google.com/permissions
+          </a>
+          .
+        </li>
+        <li>
           <b>Conservazione</b>: finché il centro usa il servizio. Se smette, su richiesta gli restituiamo i dati (esportazione) e li
           cancelliamo entro 30 giorni, salvo obblighi di legge.
         </li>
@@ -138,7 +155,7 @@ function InEnglish() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p>Last updated: 28 November 2026.</p>
+      <p>Last updated: 30 November 2026.</p>
       <p>
         TheCap is an app to organise five-a-side football matches among friends: call-ups, line-ups, results and fees. The data controller
         is <b>{TITOLARE}</b>, reachable at <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>.
@@ -198,7 +215,7 @@ function InEnglish() {
         <li>
           <b>Clerk</b> (sign-in and accounts) · <b>Supabase</b> (data storage, EU servers) · <b>Vercel</b> (app servers) ·{' '}
           <b>Google Maps Platform</b> (searching pitches on the map) · <b>Telegram</b> (only for sports centres that connect a chat for
-          alerts) · <b>Google Firebase</b> and the
+          alerts) · <b>Google Calendar</b> (only for centres that connect it) · <b>Google Firebase</b> and the
           notification services of <b>Apple</b> and <b>Google</b> (notifications) · <b>Strava</b> (only if you connect it, for km) ·{' '}
           <b>YouTube</b> (only for video interviews, if the organiser links a playlist) · <b>Apple</b> and <b>Google</b> with{' '}
           <b>RevenueCat</b> (Pro subscription).
@@ -231,6 +248,23 @@ function InEnglish() {
           <b>Data about the centre&apos;s customers</b> (name, phone, email, bookings, payments recorded): entered by the centre, which is the{' '}
           <b>data controller</b> and must inform its customers. The Cap processes it only on the centre&apos;s behalf, as{' '}
           <b>data processor</b> (Art. 28 GDPR), under the conditions in the <a href="/termini">Terms of use</a>.
+        </li>
+        <li>
+          <b>Google Calendar</b> (only if the centre connects it): with the permission given on Google, The Cap writes an event for each
+          booking (pitch, customer, phone, status and payment) in the primary calendar of the chosen account, and updates or removes it when
+          the booking changes; it reads the events of the next 60 days (times and title) only to block those times for bookings from the
+          app, if the centre chooses so. We keep the access code given by Google encrypted, for this purpose only. We do not use this data for
+          advertising, we do not sell or share it, and no one reads it except for security or legal obligations. The Cap&apos;s use of
+          information received from Google APIs adheres to the{' '}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements. Disconnecting (management tool settings) deletes the access code, the copied events and
+          the future events created by The Cap; the permission can also be removed at{' '}
+          <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">
+            myaccount.google.com/permissions
+          </a>
+          .
         </li>
         <li>
           <b>Retention</b>: while the centre uses the service. If it stops, on request we return the data (export) and delete it within 30

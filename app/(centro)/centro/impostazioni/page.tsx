@@ -1,3 +1,6 @@
+import { bloccaDaGoogleCalendar, scollegaGoogleCalendar, sincronizzaGoogleCalendar } from '@/app/centro-actions'
+import { CollegaGoogleCalendar } from '@/components/collega-google-calendar'
+import { googleCalendarAttivo } from '@/lib/google-calendar'
 import { aggiungiChiusura, aggiungiFestivita, aggiungiGestore, salvaAnnullamento, salvaOreIntere, salvaPagamentoCentro, salvaCentro, salvaModoApp, scollegaTelegram, togliChiusura } from '@/app/centro-actions'
 import { NotificheToggle } from '@/components/notifiche-toggle'
 import { codiceCollegamento, telegramAttivo, usernameBot } from '@/lib/telegram'
@@ -12,18 +15,19 @@ import { SubmitButton } from '@/components/submit-button'
 import { Field, inputClass } from '@/components/ui'
 
 // Impostazioni del centro: nome, indirizzo, orari; i campi con tipo e prezzo orario; chi lo gestisce.
-export default function ImpostazioniCentroPage() {
+export default function ImpostazioniCentroPage({ searchParams }: PageProps<'/centro/impostazioni'>) {
   return (
     <>
-      <Impostazioni />
+      <Impostazioni searchParams={searchParams} />
     </>
   )
 }
 
 const riquadro = 'space-y-4 rounded-2xl border border-stone-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900'
 
-async function Impostazioni() {
+async function Impostazioni({ searchParams }: { searchParams: PageProps<'/centro/impostazioni'>['searchParams'] }) {
   const centro = await requireCentro()
+  const esitoGoogle = (await searchParams).google
   const campi = campiAttivi(centro)
   const bot = telegramAttivo() ? await usernameBot().catch(() => null) : null
   const anno = Number(oggiRoma().slice(0, 4))
@@ -146,6 +150,65 @@ async function Impostazioni() {
           </div>
         )}
       </section>
+
+      {googleCalendarAttivo() && (
+        <section className={riquadro}>
+          <h2 className="font-bold">📅 Google Calendar</h2>
+          {esitoGoogle === 'ok' && <p className="rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800 dark:bg-green-950 dark:text-green-200">✅ Google Calendar collegato: le prenotazioni stanno arrivando nel calendario.</p>}
+          {esitoGoogle === 'no' && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-200">Collegamento non riuscito: riprova e lascia il permesso sul calendario.</p>}
+          {centro.googleCalendar ? (
+            <>
+              <p className="text-sm">
+                ✅ Collegato{centro.googleCalendar.email ? <> a <b>{centro.googleCalendar.email}</b></> : null}: ogni prenotazione (anche cambiata o annullata) compare subito nel calendario principale, con
+                ⚽ prenotate da voi, 📱 dall’app, ⏳ da confermare.
+              </p>
+              {centro.googleCalendar.errore && (
+                <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                  <p className="font-semibold">⚠️ Google ha tolto il permesso (password cambiata o accesso revocato): ricollega il calendario.</p>
+                  <CollegaGoogleCalendar etichetta="Ricollega Google Calendar" />
+                </div>
+              )}
+              <div className="grid gap-2 sm:grid-cols-2">
+                {([
+                  [true, 'Gli impegni bloccano l’app', 'es. “Manutenzione Campo 2” in Google: quegli orari non si prenotano dall’app (un campo se il titolo ne contiene il nome, altrimenti tutti)'],
+                  [false, 'Solo prenotazioni verso Google', 'gli impegni del calendario non toccano le prenotazioni dall’app'],
+                ] as const).map(([si, titolo, testo]) => (
+                  <form key={String(si)} action={bloccaDaGoogleCalendar.bind(null, si)}>
+                    <SubmitButton
+                      className={`h-full w-full rounded-xl border-2 p-3 text-left text-sm ${(centro.googleCalendar!.blocca !== false) === si ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/40' : 'border-stone-200 hover:border-stone-400 dark:border-zinc-700'}`}
+                    >
+                      <span className="block font-bold">
+                        {(centro.googleCalendar!.blocca !== false) === si ? '● ' : ''}
+                        {titolo}
+                      </span>
+                      <span className="block text-xs text-stone-500">{testo}</span>
+                    </SubmitButton>
+                  </form>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <ActionForm action={sincronizzaGoogleCalendar}>
+                  <SubmitButton className="rounded-xl border border-stone-300 px-3 py-1.5 text-sm font-semibold dark:border-zinc-700" pendingText="Aggiorno…">🔄 Aggiorna adesso</SubmitButton>
+                </ActionForm>
+                <form action={scollegaGoogleCalendar}>
+                  <SubmitButton className="text-sm text-red-600 hover:underline" confirm="Scollegare Google Calendar? Gli eventi futuri messi da The Cap spariscono dal calendario.">
+                    Scollega
+                  </SubmitButton>
+                </form>
+              </div>
+              <p className="text-xs text-stone-500">Gli impegni di Google vengono riletti ogni pochi minuti (o con “Aggiorna adesso”); nel planning si vedono a righe con 📅 e si tolgono da Google.</p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-stone-500">
+                Le prenotazioni compaiono da sole nel vostro Google Calendar (e quindi anche sul telefono di chi lo condivide). E se volete, gli impegni che segnate su Google bloccano quegli orari per le prenotazioni dall’app.
+              </p>
+              <CollegaGoogleCalendar />
+              <p className="text-xs text-stone-500">Si apre Google: scegliete l’account del centro e lasciate il permesso sul calendario.</p>
+            </>
+          )}
+        </section>
+      )}
 
       <section className={riquadro}>
         <h2 className="font-bold">📱 Prenotazioni dall’app</h2>

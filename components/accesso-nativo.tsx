@@ -62,7 +62,7 @@ export function AccessoNativo({ registrati = false }: { registrati?: boolean }) 
 }
 
 // Ritorno dal browser: thecap://accesso?ticket=... (chiude la finestra e fa entrare l'app)
-// e thecap://strava (collegamento a Strava fatto).
+// thecap://strava (collegamento a Strava fatto) e thecap://google-calendar (gestionale del centro).
 export function RitornoAccesso() {
   const router = useRouter()
   useEffect(() => {
@@ -75,6 +75,12 @@ export function RitornoAccesso() {
         Browser.close().catch(() => undefined)
         const torna = link.searchParams.get('torna') ?? '/'
         window.location.replace(torna.startsWith('/') ? torna : '/')
+        return
+      }
+      // ritorno da "Collega Google Calendar" (gestionale del centro)
+      if (link.host === 'google-calendar') {
+        Browser.close().catch(() => undefined)
+        window.location.replace(`/centro/impostazioni?google=${link.searchParams.get('ok') === '1' ? 'ok' : 'no'}`)
         return
       }
       // link d'invito aperto nell'app (thecap://invito/CODICE, anche di tornei e squadre)

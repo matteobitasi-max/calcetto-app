@@ -96,8 +96,15 @@ function riferimenti(v: unknown, out = new Set<string>()): Set<string> {
   return out
 }
 
+// Chi vuole sapere cosa è stato scritto (es. le prenotazioni da mandare a Google Calendar, lib/sanity.ts):
+// riceve i documenti scritti e quelli cancellati (com'erano prima), a scrittura riuscita.
+type Ascoltatore = (scritti: Documento[]) => void
+const ascoltatori: Ascoltatore[] = []
+export const dopoScrittura = (f: Ascoltatore) => void ascoltatori.push(f)
+
 async function applica(mutazioni: Mutazione[]) {
   const fotoCancellate: string[] = []
+  let scritti: Documento[] = []
   const esito = await sql().begin(async (tx) => {
     // una scrittura alla volta: niente modifiche contemporanee che si sovrascrivono
     await tx`lock table documenti in share row exclusive mode`
@@ -107,6 +114,7 @@ async function applica(mutazioni: Mutazione[]) {
     const ora = new Date().toISOString()
     const rev = nuovaRevisione()
     const risultati: { id: string; operation: string; documento?: Documento }[] = []
+    const eliminati: Documento[] = []
 
     const salva = (d: Documento, operation: string) => {
       tutti.set(d._id, d)
@@ -127,6 +135,8 @@ async function applica(mutazioni: Mutazione[]) {
         if (prima) risultati.push({ id: prima._id, operation: 'none', documento: prima })
         else salva({ ...m.createIfNotExists, _createdAt: ora, _updatedAt: ora, _rev: rev }, 'create')
       } else if ('delete' in m) {
+        const vecchio = tutti.get(m.delete.id)
+        if (vecchio) eliminati.push(vecchio)
         if (tutti.delete(m.delete.id)) toccati.set(m.delete.id, null)
         risultati.push({ id: m.delete.id, operation: 'delete' })
       } else {
@@ -166,8 +176,14 @@ async function applica(mutazioni: Mutazione[]) {
           values (${id}, ${doc._type}, ${tx.json(doc as never)}, ${doc._createdAt ?? ora}, ${ora})
           on conflict (id) do update set tipo = excluded.tipo, doc = excluded.doc, aggiornato = excluded.aggiornato`
     }
+    scritti = [...[...toccati.values()].filter((d): d is Documento => !!d), ...eliminati]
     return { transactionId: rev, results: risultati, documentIds: risultati.map((r) => r.id) }
   })
+  for (const f of ascoltatori) {
+    try {
+      f(scritti)
+    } catch {}
+  }
   // la foto sparisce davvero anche dall'archivio dei file (dopo che la cancellazione è andata a buon fine)
   for (const id of fotoCancellate) await cancellaFile(id).catch(() => undefined)
   return esito

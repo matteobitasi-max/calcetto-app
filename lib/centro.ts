@@ -40,6 +40,8 @@ export type Centro = {
   /** Come si paga in struttura (lo vede chi prenota dall'app). Satispay: il link del centro. `abituale`: il
    * metodo usato dal pulsante "✓ Pagato" (un tocco). */
   pagamento?: { contanti?: boolean; pos?: boolean; satispay?: string; abituale?: Metodo }
+  /** Collegato a Google Calendar (lib/google-calendar.ts): l'account e se gli impegni bloccano gli orari dall'app. */
+  googleCalendar?: { email?: string; il: string; blocca?: boolean; errore?: boolean }
   /** Dall'app si prenota solo a ore intere (20:00, 21:00), non alle mezze (20:30). */
   soloOreIntere?: boolean
   /** Annullamento gratuito dall'app fino a tante ore prima (0 = sempre). Dopo, l'organizzatore deve chiamare il centro. */
@@ -89,11 +91,11 @@ export type Prenotazione = {
 
 // Orari esclusi dalle prenotazioni dall'app (il centro li tiene per sé: manutenzione, scuola calcio, telefonate…).
 // Dal gestionale si possono comunque prenotare.
-export type BloccoApp = { _id: string; campo: string; inizio: string; fine: string; nota?: string }
+export type BloccoApp = { _id: string; campo: string; inizio: string; fine: string; nota?: string; origine?: 'google' }
 
 export function blocchiTra(centroId: string, da: string, a: string) {
   return sanity.fetch<BloccoApp[]>(
-    `*[_type == "bloccoApp" && centro._ref == $centro && inizio < $a && fine > $da] | order(inizio asc){_id, campo, inizio, fine, nota}`,
+    `*[_type == "bloccoApp" && centro._ref == $centro && inizio < $a && fine > $da] | order(inizio asc){_id, campo, inizio, fine, nota, origine}`,
     { centro: centroId, da, a },
   )
 }
@@ -103,7 +105,7 @@ export const OCCUPANO = '["confermata", "richiesta"]'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, pagamento, motivoRifiuto, ragioneSociale, piva, google, telegram`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, pagamento, motivoRifiuto, ragioneSociale, piva, google, telegram, googleCalendar`
 const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, incassi, "serie": serie,
   "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email, preferenza`
 

@@ -522,7 +522,8 @@ export async function escludiDallApp(_prev: FormState, fd: FormData): Promise<Fo
 
 export async function togliBlocco(id: string) {
   const centro = await requireCentro()
-  const esiste = await sanity.fetch<number>(`count(*[_type == "bloccoApp" && _id == $id && centro._ref == $c])`, { id, c: centro._id })
+  // quelli che vengono da Google Calendar si tolgono da lì (qui tornerebbero al prossimo aggiornamento)
+  const esiste = await sanity.fetch<number>(`count(*[_type == "bloccoApp" && _id == $id && centro._ref == $c && origine != "google"])`, { id, c: centro._id })
   if (esiste) await sanity.delete(id)
   revalidatePath('/centro', 'layout')
 }
@@ -589,4 +590,38 @@ export async function aggiungiGestore(_prev: FormState, fd: FormData): Promise<F
   if (!id) return { error: 'Nessun account con questa email: chiedigli di accedere a The Cap almeno una volta.' }
   if (!centro.gestori.includes(id)) await sanity.patch(centro._id).set({ gestori: [...centro.gestori, id] }).commit()
   revalidatePath('/centro', 'layout')
+}
+
+// ---------- Google Calendar ----------
+
+// Il link per dare il permesso su Google (si apre nel browser, anche dall'app).
+export async function collegaGoogleCalendar(app: boolean): Promise<{ url?: string; error?: string }> {
+  const centro = await requireCentro()
+  const { googleCalendarAttivo, linkAutorizzazione } = await import('@/lib/google-calendar')
+  if (!googleCalendarAttivo()) return { error: 'Google Calendar non è ancora disponibile.' }
+  const utente = await getUtente()
+  return { url: linkAutorizzazione(centro._id, utente!.id, app) }
+}
+
+export async function scollegaGoogleCalendar() {
+  const centro = await requireCentro()
+  const { scollega } = await import('@/lib/google-calendar')
+  await scollega(centro._id)
+  revalidatePath('/centro', 'layout')
+}
+
+export async function bloccaDaGoogleCalendar(blocca: boolean) {
+  const centro = await requireCentro()
+  if (!centro.googleCalendar) return
+  const { impostaBlocca } = await import('@/lib/google-calendar')
+  await impostaBlocca(centro._id, blocca).catch(() => undefined)
+  revalidatePath('/centro', 'layout')
+}
+
+export async function sincronizzaGoogleCalendar(): Promise<FormState> {
+  const centro = await requireCentro()
+  const { sincronizzaCentro } = await import('@/lib/google-calendar')
+  const r = await sincronizzaCentro(centro._id)
+  revalidatePath('/centro', 'layout')
+  if ('errore' in r) return { error: 'Google Calendar non risponde: se il problema resta, scollega e ricollega.' }
 }

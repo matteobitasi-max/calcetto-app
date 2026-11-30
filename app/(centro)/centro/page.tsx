@@ -267,12 +267,13 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
                           style={{ top: (posizione(b.inizio) / 30) * ALTEZZA, height: ((Date.parse(b.fine) - Date.parse(b.inizio)) / 1_800_000) * ALTEZZA }}
                           title={b.nota ?? 'Non prenotabile dall’app'}
                         >
-                          <span className="truncate">🚫 {b.nota || 'No app'}</span>
-                          <form action={togliBlocco.bind(null, b._id)} className="pointer-events-auto">
+                          <span className="truncate">{b.origine === 'google' ? '' : '🚫 '}{b.nota || 'No app'}</span>
+                          {/* gli impegni di Google Calendar si tolgono da Google */}
+                          {b.origine !== 'google' && <form action={togliBlocco.bind(null, b._id)} className="pointer-events-auto">
                             <button type="submit" className="rounded px-1 hover:bg-white/80 dark:hover:bg-zinc-800" aria-label="Rendi di nuovo prenotabile dall’app" title="Rendi di nuovo prenotabile dall’app">
                               ✕
                             </button>
-                          </form>
+                          </form>}
                         </div>
                       ))}
                     {sue.map((p) => (
