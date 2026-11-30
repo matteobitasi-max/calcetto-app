@@ -529,4 +529,13 @@ export const partite: Record<string, string> = {
   "Satispay del centro": "Satispay del centro",
   "Quota suggerita: {euro} € ÷ {n} = {quota} € a testa": "Cuota sugerida: {euro} € ÷ {n} = {quota} € por cabeza",
   "Imposta": "Aplicar",
+  "Convenzionato": "Asociado",
+  "Centri convenzionati": "Centros asociados",
+  "Prenoti il campo direttamente dall’app.": "Reserva la pista directamente desde la app.",
+  "I più vicini a te: prenoti il campo direttamente dall’app.": "Los más cercanos a ti: reserva la pista directamente desde la app.",
+  "Vicino alla città della lega: prenoti il campo direttamente dall’app.": "Cerca de la ciudad de la liga: reserva la pista directamente desde la app.",
+  "Nessun centro convenzionato qui vicino: cerca il tuo campo qui sotto o scrivi il nome.": "No hay centros asociados cerca: busca tu pista abajo o escribe el nombre.",
+  "Prenoti dall’app": "Reserva en la app",
+  "Altri campi vicino a me (Google Maps)": "Otras pistas cerca de mí (Google Maps)",
+  "Altri campi vicino a te": "Otras pistas cerca de ti",
 }

@@ -56,7 +56,7 @@ async function Form({ params }: { params: Promise<{ id: string }> }) {
           <DatePicker name="fineData" defaultValue={serie.fineData} min={serie.primaData} placeholder={t('Nessuna fine')} />
         </Field>
         <Field label={t('Campo / luogo')} group>
-          <CampoInput defaultLuogo={serie.luogo} defaultCampo={serie.campo} usati={usati} preferiti={preferiti} ricerca={ricercaCampiAttiva()} />
+          <CampoInput defaultLuogo={serie.luogo} defaultCampo={serie.campo} usati={usati} preferiti={preferiti} ricerca={ricercaCampiAttiva()} convenzionati />
         </Field>
         {serie.tipo === 'allenamento' ? (
           <Field label={t('Posti')}>

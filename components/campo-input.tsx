@@ -12,6 +12,7 @@ import { LogoC } from './logo-c'
 export type CampoUsato = { luogo: string; campo?: Campo }
 type Suggerimento = { id: string; nome: string; dettaglio?: string }
 type Vicino = Campo & { nome: string; km: number; thecap: boolean }
+type Convenzionato = Campo & { nome: string; km: number | null; prenotabile: boolean }
 
 const nuovaSessione = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^\w-]/g, '')
 
@@ -19,6 +20,9 @@ const nuovaSessione = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.rand
 // i campi già usati dalla lega e (con la ricerca di Google Maps accesa) i posti trovati su Google.
 // Scelto un posto, si salvano anche indirizzo e coordinate (campo nascosto "campo"): così la partita ha il
 // link alla mappa e il meteo del campo. Cambiando il testo a mano, il posto scelto si scollega.
+// Con `convenzionati` (moduli delle partite) l'elenco parte dai centri su The Cap, dove si prenota dall'app:
+// aprendolo si chiede la posizione e compaiono i più vicini (o quelli della città della lega); scrivendo,
+// quelli con quel nome prima dei risultati di Google. Poi i miei centri, i campi già usati e Google Maps.
 export function CampoInput({
   defaultLuogo,
   defaultCampo,
@@ -27,6 +31,7 @@ export function CampoInput({
   ricerca,
   placeholder,
   maxLength,
+  convenzionati = false,
 }: {
   defaultLuogo?: string
   defaultCampo?: Campo | null
@@ -36,6 +41,8 @@ export function CampoInput({
   ricerca: boolean
   placeholder?: string
   maxLength?: number
+  /** In cima i centri convenzionati (su The Cap): per le partite, non per la scheda del centro. */
+  convenzionati?: boolean
 }) {
   const t = useT()
   const [testo, setTesto] = useState(defaultLuogo ?? '')
@@ -74,6 +81,37 @@ export function CampoInput({
     if (!qui) posizione.chiedi()
   }
 
+  // i centri convenzionati: per nome mentre si scrive, altrimenti i più vicini
+  const [conv, setConv] = useState<{ chiave: string; lista: Convenzionato[]; vicinoA: 'me' | 'lega' | null } | null>(null)
+  const qConv = testo.trim().length >= 2 ? testo.trim() : ''
+  const chiaveConv = convenzionati && aperto && !campo ? `${qConv}|${qui ? `${qui.lat},${qui.lon}` : ''}` : ''
+  useEffect(() => {
+    if (!chiaveConv) return
+    const [testoC, dove] = chiaveConv.split('|')
+    const ctrl = new AbortController()
+    const attesa = setTimeout(() => {
+      const [lat, lon] = dove ? dove.split(',') : []
+      fetch(`/api/campi?${new URLSearchParams({ centri: '1', ...(testoC && { q: testoC }), ...(dove && { lat, lon }) })}`, { signal: ctrl.signal })
+        .then((r) => r.json())
+        .then((d: { centri?: Convenzionato[]; vicinoA?: 'me' | 'lega' | null }) => setConv({ chiave: chiaveConv, lista: d.centri ?? [], vicinoA: d.vicinoA ?? null }))
+        .catch(() => {})
+    }, testoC ? 250 : 0)
+    return () => {
+      clearTimeout(attesa)
+      ctrl.abort()
+    }
+  }, [chiaveConv])
+  // mentre arrivano i nuovi restano quelli di prima (niente salti); scrivendo un nome si filtrano già quelli che ho
+  const convOra = chiaveConv && conv ? conv.lista : []
+  const convAggiorno = !!chiaveConv && conv?.chiave !== chiaveConv
+  const postiConv = new Set(convOra.map((c) => c.placeId))
+  // il posto scelto è un centro convenzionato? (scelto dall'elenco o trovato su Google)
+  const [sceltoConv, setSceltoConv] = useState<string | null>(null)
+  const apri = () => {
+    setAperto(true)
+    if (convenzionati && !campo) void posizione.chiediSeServe()
+  }
+
   // un altro pezzo della pagina può scegliere il campo (es. un centro vicino su The Cap):
   // window.dispatchEvent(new CustomEvent('imposta-campo', { detail: { luogo, campo } }))
   useEffect(() => {
@@ -82,6 +120,7 @@ export function CampoInput({
       if (!d?.luogo) return
       setTesto(d.luogo)
       setCampo(d.campo ?? null)
+      setSceltoConv(null)
       setAperto(false)
       setTimeout(() => campoNascosto.current?.form?.dispatchEvent(new Event('input', { bubbles: true })), 0)
     }
@@ -161,6 +200,7 @@ export function CampoInput({
   const scegliUsato = (u: CampoUsato) => {
     setTesto(u.luogo)
     setCampo(u.campo ?? null)
+    setSceltoConv(u.campo?.placeId && postiConv.has(u.campo.placeId) ? u.campo.placeId : null)
     setAperto(false)
     avvisaModulo()
   }
@@ -176,6 +216,7 @@ export function CampoInput({
         const { nome, ...posto } = dati.posto
         setTesto(nome || s.nome)
         setCampo(posto)
+        setSceltoConv(postiConv.has(posto.placeId) ? posto.placeId : null)
       }
     } catch {
       // resta il nome scritto
@@ -187,16 +228,24 @@ export function CampoInput({
     }
   }
 
-  const scegliVicino = (v: Vicino) => {
+  const scegliVicino = (v: Vicino | Convenzionato) => {
     setTesto(v.nome)
     setCampo({ placeId: v.placeId, lat: v.lat, lon: v.lon, ...(v.indirizzo && { indirizzo: v.indirizzo }) })
+    setSceltoConv('prenotabile' in v || ('thecap' in v && v.thecap) ? v.placeId : null)
     setAperto(false)
     setVicinoChiesto(false)
     avvisaModulo()
   }
   // il pulsante "Vicino a me" c'è finché non si sta scrivendo un nome (o con la lista già aperta)
   const mostraVicino = ricerca && !campo && (q.length < 3 || vicinoChiesto)
-  const mostra = aperto && (mostraVicino || mieiFiltrati.length > 0 || giaUsati.length > 0 || trovatiOra.length > 0 || cercoOra || erroreOra)
+  // i convenzionati: sempre in cima aprendo l'elenco; scrivendo, solo se qualcuno ha quel nome
+  const mostraConv = convenzionati && !campo && (!qConv || convOra.length > 0)
+  // con i convenzionati in cima, Google mostra solo gli altri (niente doppioni)
+  const viciniAltri = convenzionati ? viciniOra?.filter((v) => !v.thecap && !postiConv.has(v.placeId)) ?? null : viciniOra
+  const trovatiAltri = trovatiOra.filter((s) => !postiConv.has(s.id))
+  const mostra = aperto && (mostraConv || mostraVicino || mieiFiltrati.length > 0 || giaUsati.length > 0 || trovatiAltri.length > 0 || cercoOra || erroreOra)
+  const km = (n: number) => `${String(n).replace('.', ',')} km`
+  const riga = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800'
 
   return (
     <div ref={box} className="relative">
@@ -210,9 +259,11 @@ export function CampoInput({
         onChange={(e) => {
           setTesto(e.target.value)
           setCampo(null)
+          setSceltoConv(null)
           setAperto(true)
         }}
-        onFocus={() => setAperto(true)}
+        onFocus={apri}
+        onClick={apri}
         className={inputClass}
       />
       <input ref={campoNascosto} type="hidden" name="campo" value={campo ? JSON.stringify(campo) : ''} />
@@ -231,6 +282,12 @@ export function CampoInput({
       )}
       {campo && (
         <p className="mt-1 flex items-center gap-2 text-xs text-zinc-500">
+          {sceltoConv === campo.placeId && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-green-100 px-1.5 py-0.5 font-semibold text-green-800 dark:bg-green-950 dark:text-green-200">
+              <LogoC size={12} />
+              {t('Convenzionato')}
+            </span>
+          )}
           <span className="min-w-0 flex-1 truncate">📍 {campo.indirizzo ?? t('Posizione sulla mappa')}</span>
           <a href={linkMappa(testo, campo)} target="_blank" rel="noopener noreferrer" className="shrink-0 font-medium text-green-700 hover:underline dark:text-green-400">
             {t('Mappa')} ↗
@@ -239,6 +296,7 @@ export function CampoInput({
             type="button"
             onClick={() => {
               setCampo(null)
+              setSceltoConv(null)
               avvisaModulo()
             }}
             aria-label={t('Togli il posto sulla mappa')}
@@ -250,30 +308,80 @@ export function CampoInput({
       )}
 
       {mostra && (
-        <div role="listbox" className="absolute inset-x-0 z-30 mt-1 max-h-80 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <div role="listbox" className="absolute inset-x-0 z-30 mt-1 max-h-[min(30rem,65vh)] overflow-y-auto overscroll-contain rounded-xl border border-zinc-200 bg-white p-1 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+          {mostraConv && (
+            <div className="mb-1 rounded-lg bg-green-50/70 pb-1 dark:bg-green-950/30">
+              <div className="flex items-center gap-2 px-3 pb-1 pt-2">
+                <LogoC size={16} />
+                <p className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-green-800 dark:text-green-300">{t('Centri convenzionati')}</p>
+                {!qConv && posizione.stato !== 'ok' && posizione.stato !== 'negata' && (
+                  <button
+                    type="button"
+                    onClick={() => posizione.chiedi()}
+                    disabled={posizione.stato === 'cerco'}
+                    className="shrink-0 rounded-full border border-green-600 px-2 py-0.5 text-[11px] font-semibold text-green-700 disabled:opacity-60 dark:text-green-400"
+                  >
+                    📍 {posizione.stato === 'cerco' ? t('Cerco dove sei…') : t('Usa la mia posizione')}
+                  </button>
+                )}
+              </div>
+              <p className="px-3 pb-1 text-xs text-zinc-500">
+                {qConv
+                  ? t('Prenoti il campo direttamente dall’app.')
+                  : posizione.stato === 'negata'
+                    ? t('Posizione non consentita: puoi attivarla nelle impostazioni del telefono.')
+                    : conv?.vicinoA === 'me'
+                      ? t('I più vicini a te: prenoti il campo direttamente dall’app.')
+                      : conv?.vicinoA === 'lega'
+                        ? t('Vicino alla città della lega: prenoti il campo direttamente dall’app.')
+                        : t('Prenoti il campo direttamente dall’app.')}
+              </p>
+              {convOra.length === 0 ? (
+                <p className="px-3 py-2 text-xs text-zinc-500">{convAggiorno ? t('Cerco…') : t('Nessun centro convenzionato qui vicino: cerca il tuo campo qui sotto o scrivi il nome.')}</p>
+              ) : (
+                <div className={convAggiorno ? 'opacity-60 transition-opacity' : undefined}>
+                  {convOra.map((c) => (
+                    <button key={`c-${c.placeId}`} type="button" role="option" aria-selected={false} onClick={() => scegliVicino(c)} className={`${riga} hover:bg-green-100 dark:hover:bg-green-950/60`}>
+                      <span aria-hidden className="flex w-5 justify-center">
+                        <LogoC size={18} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 font-semibold leading-snug">{c.nome}</span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
+                          {c.prenotabile && <span className="shrink-0 rounded-full bg-green-600 px-1.5 py-px text-[10px] font-bold text-white">{t('Prenoti dall’app')}</span>}
+                          <span className="min-w-0 truncate">{c.indirizzo}</span>
+                        </span>
+                      </span>
+                      {c.km != null && <span className="shrink-0 self-start pt-0.5 text-xs font-semibold tabular-nums text-green-800 dark:text-green-300">{km(c.km)}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {mostraVicino && (
             <>
               {!vicinoChiesto ? (
                 <button type="button" onClick={chiediVicini} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left font-semibold text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-950/40">
                   <span aria-hidden>📍</span>
-                  {t('Vicino a me')}
+                  {convenzionati ? t('Altri campi vicino a me (Google Maps)') : t('Vicino a me')}
                 </button>
               ) : (
                 <>
-                  <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-green-700 dark:text-green-400">📍 {t('Vicino a te')}</p>
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-green-700 dark:text-green-400">📍 {convenzionati ? t('Altri campi vicino a te') : t('Vicino a te')}</p>
                   {posizione.stato === 'negata' ? (
                     <p className="px-3 py-2 text-xs text-zinc-500">{t('Posizione non consentita: puoi attivarla nelle impostazioni del telefono.')}</p>
                   ) : posizione.stato === 'non-disponibile' ? (
                     <p className="px-3 py-2 text-xs text-zinc-500">{t('Posizione non disponibile, riprova.')}</p>
                   ) : !qui ? (
                     <p className="px-3 py-2 text-zinc-500">{t('Cerco dove sei…')}</p>
-                  ) : viciniOra === null ? (
+                  ) : viciniAltri === null ? (
                     <p className="px-3 py-2 text-zinc-500">{t('Cerco…')}</p>
-                  ) : viciniOra.length === 0 ? (
+                  ) : viciniAltri.length === 0 ? (
                     <p className="px-3 py-2 text-xs text-zinc-500">{t('Nessun campo trovato qui vicino: scrivi il nome.')}</p>
                   ) : (
-                    viciniOra.map((v) => (
-                      <button key={`v-${v.placeId}`} type="button" role="option" aria-selected={false} onClick={() => scegliVicino(v)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    viciniAltri.map((v) => (
+                      <button key={`v-${v.placeId}`} type="button" role="option" aria-selected={false} onClick={() => scegliVicino(v)} className={riga}>
                         <span aria-hidden className="flex w-5 justify-center">{v.thecap ? <LogoC size={16} /> : '📍'}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{v.nome}</span>
@@ -282,11 +390,11 @@ export function CampoInput({
                             {v.indirizzo}
                           </span>
                         </span>
-                        <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-500">{String(v.km).replace('.', ',')} km</span>
+                        <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-500">{km(v.km)}</span>
                       </button>
                     ))
                   )}
-                  {viciniOra?.some((v) => !v.thecap) && <p className="px-3 pb-1 text-right text-[10px] text-zinc-400">powered by Google</p>}
+                  {viciniAltri?.some((v) => !v.thecap) && <p className="px-3 pb-1 text-right text-[10px] text-zinc-400">powered by Google</p>}
                 </>
               )}
             </>
@@ -319,10 +427,10 @@ export function CampoInput({
               ))}
             </>
           )}
-          {(trovatiOra.length > 0 || cercoOra || erroreOra) && (
+          {(trovatiAltri.length > 0 || cercoOra || erroreOra) && (
             <>
               <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{t('Sulla mappa')}</p>
-              {trovatiOra.map((s) => (
+              {trovatiAltri.map((s) => (
                 <button key={s.id} type="button" role="option" aria-selected={false} onClick={() => scegliTrovato(s)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
                   <span aria-hidden>📍</span>
                   <span className="min-w-0 flex-1">
@@ -331,7 +439,7 @@ export function CampoInput({
                   </span>
                 </button>
               ))}
-              {cercoOra && trovatiOra.length === 0 && <p className="px-3 py-2 text-zinc-500">{t('Cerco…')}</p>}
+              {cercoOra && trovatiAltri.length === 0 && <p className="px-3 py-2 text-zinc-500">{t('Cerco…')}</p>}
               {erroreOra && <p className="px-3 py-2 text-zinc-500">{t('Ricerca non disponibile: scrivi il nome del campo.')}</p>}
               {/* i risultati di Google vanno indicati come tali */}
               <p className="px-3 pb-1 pt-2 text-right text-[10px] text-zinc-400">powered by Google</p>

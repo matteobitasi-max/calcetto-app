@@ -62,7 +62,7 @@ export async function MatchForm({
 
       <Card className="space-y-4">
         <Field label={t('Campo / luogo')} group>
-          <CampoInput defaultLuogo={match?.luogo} defaultCampo={match?.campo} usati={usati} preferiti={preferiti} ricerca={ricercaCampiAttiva()} />
+          <CampoInput defaultLuogo={match?.luogo} defaultCampo={match?.campo} usati={usati} preferiti={preferiti} ricerca={ricercaCampiAttiva()} convenzionati />
         </Field>
         {/* nuova partita in un centro su The Cap: si prenota il campo da qui */}
         {!match && <PrenotaCentro citta={citta ? { lat: citta.lat, lon: citta.lon } : undefined} />}
