@@ -210,6 +210,14 @@ export function KmPartita({
               {t('Allenamenti')}: {dettaglio.grezzi.allenamenti.map((a) => `${ora(a.inizio)}–${ora(a.fine)} ${formatoKm(a.metri / 1000)} km`).join(', ') || '—'}
             </p>
           )}
+          {dettaglio.grezzi?.allenamenti?.length === 0 && (
+            // nessun allenamento visto: quasi sempre è un permesso spento (Salute non dice all'app se la lettura è negata)
+            <p className="font-sans text-amber-700 dark:text-amber-400">
+              {nomeSalute() === 'Health Connect'
+                ? t('Nessun allenamento letto: in Health Connect › Autorizzazioni app › The Cap attiva “Allenamento”, e controlla che Garmin Connect scriva le attività in Health Connect.')
+                : t('Nessun allenamento letto: in Impostazioni › Salute › Accesso ai dati e dispositivi › The Cap attiva “Allenamenti”, e in Garmin Connect › App collegate › Apple Salute attiva le attività.')}
+            </p>
+          )}
           {dettaglio.fette.map((f) => (
             <p key={f.da} className={f.da >= inizio && f.a <= fine ? '' : 'opacity-50'}>
               {ora(f.da)}–{ora(f.a)} · {formatoKm(f.metri / 1000)} km{f.fonte && f.metri > 0 ? ` · ${t(DATI_SALUTE[f.fonte] ?? f.fonte)}` : ''}
