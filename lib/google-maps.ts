@@ -56,6 +56,39 @@ export async function dettagliCampo(placeId: string, sessione: string, lingua = 
   return { placeId: p.id, nome: p.displayName?.text ?? '', indirizzo: p.formattedAddress, lat: p.location.latitude, lon: p.location.longitude }
 }
 
+// I campi da calcio più vicini a un punto (la posizione del telefono): ricerca per testo di Google ordinata per
+// distanza, 10 risultati. Gli stessi dintorni (circa 1 km) per un'ora si riusano senza chiedere di nuovo a Google.
+const viciniInMemoria = new Map<string, { il: number; posti: Posto[] }>()
+const PAROLE: Record<string, string> = { it: 'campo calcetto calcio a 5', en: 'football pitch 5-a-side', de: 'Fußballplatz Soccerhalle', fr: 'terrain foot five', es: 'campo fútbol sala fútbol 7' }
+
+export async function campiVicini(punto: { lat: number; lon: number }, lingua = 'it'): Promise<Posto[]> {
+  const chiave = CHIAVE()
+  if (!chiave) return []
+  const k = `${lingua}|${punto.lat.toFixed(2)}|${punto.lon.toFixed(2)}`
+  const c = viciniInMemoria.get(k)
+  if (c && Date.now() - c.il < 3_600_000) return c.posti
+  const r = await fetch('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': chiave, 'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location' },
+    body: JSON.stringify({
+      textQuery: PAROLE[lingua] ?? PAROLE.it,
+      languageCode: lingua,
+      rankPreference: 'DISTANCE',
+      pageSize: 10,
+      locationBias: { circle: { center: { latitude: punto.lat, longitude: punto.lon }, radius: 15000 } },
+    }),
+    signal: AbortSignal.timeout(6000),
+  })
+  if (!r.ok) throw new Error(`Google Maps ${r.status}`)
+  const dati = (await r.json()) as { places?: { id?: string; displayName?: { text?: string }; formattedAddress?: string; location?: { latitude?: number; longitude?: number } }[] }
+  const posti = (dati.places ?? [])
+    .filter((p) => p.id && p.location?.latitude != null && p.location.longitude != null)
+    .map((p) => ({ placeId: p.id!, nome: p.displayName?.text ?? '', indirizzo: p.formattedAddress, lat: p.location!.latitude!, lon: p.location!.longitude! }))
+  if (viciniInMemoria.size > 500) viciniInMemoria.clear()
+  viciniInMemoria.set(k, { il: Date.now(), posti })
+  return posti
+}
+
 // I contatti della scheda Google di un posto (telefono, sito, link alla scheda): per verificare chi registra
 // un centro sportivo. Si legge una volta sola, alla registrazione.
 export async function contattiPosto(placeId: string): Promise<{ telefono?: string; sito?: string; mappa?: string } | null> {

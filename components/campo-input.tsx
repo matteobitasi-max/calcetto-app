@@ -6,9 +6,12 @@ import { linkMappa } from '@/lib/campo'
 import { inputClass } from './ui-classes'
 import { useT } from './lingua'
 import { cambiaCentroPreferito } from '@/app/actions'
+import { usePosizione } from './posizione'
+import { LogoC } from './logo-c'
 
 export type CampoUsato = { luogo: string; campo?: Campo }
 type Suggerimento = { id: string; nome: string; dettaglio?: string }
+type Vicino = Campo & { nome: string; km: number; thecap: boolean }
 
 const nuovaSessione = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^\w-]/g, '')
 
@@ -46,6 +49,30 @@ export function CampoInput({
   const campoNascosto = useRef<HTMLInputElement>(null)
   const [preferiti, setPreferiti] = useState<CampoUsato[] | undefined>(preferitiIniziali)
   const [salvoStella, setSalvoStella] = useState(false)
+  // "📍 Vicino a me": i campi più vicini a dove sono (prima i centri su The Cap)
+  const posizione = usePosizione()
+  const qui = posizione.punto
+  const [vicinoChiesto, setVicinoChiesto] = useState(false)
+  const [vicini, setVicini] = useState<{ da: string; lista: Vicino[] | null } | null>(null)
+  const chiaveVicini = vicinoChiesto && qui ? `${qui.lat},${qui.lon}` : ''
+  useEffect(() => {
+    if (!chiaveVicini) return
+    const [lat, lon] = chiaveVicini.split(',')
+    const ctrl = new AbortController()
+    fetch(`/api/campi?${new URLSearchParams({ vicino: '1', lat, lon })}`, { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((d: { vicini?: Vicino[] }) => setVicini({ da: chiaveVicini, lista: d.vicini ?? [] }))
+      .catch(() => {
+        if (!ctrl.signal.aborted) setVicini({ da: chiaveVicini, lista: [] })
+      })
+    return () => ctrl.abort()
+  }, [chiaveVicini])
+  const viciniOra = vicini?.da === chiaveVicini ? vicini.lista : null
+  const chiediVicini = () => {
+    setVicinoChiesto(true)
+    setAperto(true)
+    if (!qui) posizione.chiedi()
+  }
 
   // un altro pezzo della pagina può scegliere il campo (es. un centro vicino su The Cap):
   // window.dispatchEvent(new CustomEvent('imposta-campo', { detail: { luogo, campo } }))
@@ -89,7 +116,9 @@ export function CampoInput({
       setCerco(true)
       setErrore(false)
       try {
-        const r = await fetch(`/api/campi?${new URLSearchParams({ q, s: sessione.current })}`, { signal: ctrl.signal })
+        // con la posizione consentita i suggerimenti partono da dove sono (altrimenti dalla città della lega)
+        const dove = qui ? { lat: String(qui.lat), lon: String(qui.lon) } : null
+        const r = await fetch(`/api/campi?${new URLSearchParams({ q, s: sessione.current, ...dove })}`, { signal: ctrl.signal })
         const dati = (await r.json()) as { suggerimenti?: Suggerimento[] }
         if (!r.ok) throw new Error()
         setTrovati(dati.suggerimenti ?? [])
@@ -103,7 +132,7 @@ export function CampoInput({
       clearTimeout(attesa)
       ctrl.abort()
     }
-  }, [testo, aperto, campo, ricerca])
+  }, [testo, aperto, campo, ricerca, qui])
 
   // toccando fuori si chiude
   useEffect(() => {
@@ -158,7 +187,16 @@ export function CampoInput({
     }
   }
 
-  const mostra = aperto && (mieiFiltrati.length > 0 || giaUsati.length > 0 || trovatiOra.length > 0 || cercoOra || erroreOra)
+  const scegliVicino = (v: Vicino) => {
+    setTesto(v.nome)
+    setCampo({ placeId: v.placeId, lat: v.lat, lon: v.lon, ...(v.indirizzo && { indirizzo: v.indirizzo }) })
+    setAperto(false)
+    setVicinoChiesto(false)
+    avvisaModulo()
+  }
+  // il pulsante "Vicino a me" c'è finché non si sta scrivendo un nome (o con la lista già aperta)
+  const mostraVicino = ricerca && !campo && (q.length < 3 || vicinoChiesto)
+  const mostra = aperto && (mostraVicino || mieiFiltrati.length > 0 || giaUsati.length > 0 || trovatiOra.length > 0 || cercoOra || erroreOra)
 
   return (
     <div ref={box} className="relative">
@@ -213,6 +251,46 @@ export function CampoInput({
 
       {mostra && (
         <div role="listbox" className="absolute inset-x-0 z-30 mt-1 max-h-80 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+          {mostraVicino && (
+            <>
+              {!vicinoChiesto ? (
+                <button type="button" onClick={chiediVicini} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left font-semibold text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-950/40">
+                  <span aria-hidden>📍</span>
+                  {t('Vicino a me')}
+                </button>
+              ) : (
+                <>
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-green-700 dark:text-green-400">📍 {t('Vicino a te')}</p>
+                  {posizione.stato === 'negata' ? (
+                    <p className="px-3 py-2 text-xs text-zinc-500">{t('Posizione non consentita: puoi attivarla nelle impostazioni del telefono.')}</p>
+                  ) : posizione.stato === 'non-disponibile' ? (
+                    <p className="px-3 py-2 text-xs text-zinc-500">{t('Posizione non disponibile, riprova.')}</p>
+                  ) : !qui ? (
+                    <p className="px-3 py-2 text-zinc-500">{t('Cerco dove sei…')}</p>
+                  ) : viciniOra === null ? (
+                    <p className="px-3 py-2 text-zinc-500">{t('Cerco…')}</p>
+                  ) : viciniOra.length === 0 ? (
+                    <p className="px-3 py-2 text-xs text-zinc-500">{t('Nessun campo trovato qui vicino: scrivi il nome.')}</p>
+                  ) : (
+                    viciniOra.map((v) => (
+                      <button key={`v-${v.placeId}`} type="button" role="option" aria-selected={false} onClick={() => scegliVicino(v)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                        <span aria-hidden className="flex w-5 justify-center">{v.thecap ? <LogoC size={16} /> : '📍'}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{v.nome}</span>
+                          <span className="block truncate text-xs text-zinc-500">
+                            {v.thecap ? `${t('Prenotabile su The Cap')} · ` : ''}
+                            {v.indirizzo}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-500">{String(v.km).replace('.', ',')} km</span>
+                      </button>
+                    ))
+                  )}
+                  {viciniOra?.some((v) => !v.thecap) && <p className="px-3 pb-1 text-right text-[10px] text-zinc-400">powered by Google</p>}
+                </>
+              )}
+            </>
+          )}
           {mieiFiltrati.length > 0 && (
             <>
               <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">⭐ {t('I miei centri')}</p>
