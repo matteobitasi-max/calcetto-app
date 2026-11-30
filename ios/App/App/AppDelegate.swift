@@ -241,7 +241,6 @@ public class SalutePlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject(errore.localizedDescription)
                 return
             }
-            let filtro = HKQuery.predicateForSamples(withStart: inizio, end: fine, options: [])
             let gruppo = DispatchGroup()
             let coda = DispatchQueue(label: "salute.km")
             var distanza = 0.0, allenamenti = 0.0
@@ -261,29 +260,59 @@ public class SalutePlugin: CAPPlugin, CAPBridgedPlugin {
                 gruppo.leave()
             }
 
-            // 2. Gli allenamenti a cavallo della partita. L'orologio (es. Garmin) si avvia quando si entra in campo
-            // e si ferma a fine partita, che spesso comincia o finisce più tardi dell'orario in The Cap:
-            // un allenamento che parte al massimo 30 minuti prima e finisce al massimo un'ora dopo conta intero;
-            // uno più lungo (es. tutta la giornata) solo per la parte dentro la partita.
+            // 2. Gli allenamenti a cavallo della partita (cercati da mezz'ora prima a un'ora dopo). L'orologio (es. Garmin)
+            // si avvia quando si entra in campo e si ferma a fine partita, che spesso comincia o finisce più tardi
+            // dell'orario in The Cap: un allenamento che parte al massimo 30 minuti prima e finisce al massimo un'ora dopo
+            // conta intero; uno più lungo (es. tutta la giornata) solo per la parte dentro la partita.
+            // I metri di un allenamento: la sua distanza totale; se manca (succede con "Calcio" di Garmin e Apple Watch)
+            // la distanza o i passi scritti dalla stessa app durante l'allenamento.
             gruppo.enter()
-            self.salute.execute(HKSampleQuery(sampleType: tipoAllenamenti, predicate: filtro, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, campioni, _ in
-                var migliore = 0.0
-                var tutti: [[String: Any]] = []
-                for allenamento in campioni as? [HKWorkout] ?? [] {
-                    guard let km = allenamento.totalDistance?.doubleValue(for: .meter()) else { continue }
-                    tutti.append([
-                        "inizio": allenamento.startDate.timeIntervalSince1970 * 1000,
-                        "fine": allenamento.endDate.timeIntervalSince1970 * 1000,
-                        "metri": km,
-                    ])
-                    let durata = allenamento.endDate.timeIntervalSince(allenamento.startDate)
-                    let dentro = min(allenamento.endDate, fine).timeIntervalSince(max(allenamento.startDate, inizio))
-                    guard durata > 0, dentro > 0 else { continue }
-                    let intero = allenamento.startDate >= inizio.addingTimeInterval(-30 * 60) && allenamento.endDate <= fine.addingTimeInterval(60 * 60)
-                    migliore = max(migliore, intero ? km : km * min(1, dentro / durata))
+            let finestra = HKQuery.predicateForSamples(withStart: inizio.addingTimeInterval(-30 * 60), end: fine.addingTimeInterval(60 * 60), options: [])
+            self.salute.execute(HKSampleQuery(sampleType: tipoAllenamenti, predicate: finestra, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, campioni, _ in
+                let trovati = (campioni as? [HKWorkout] ?? []).filter { $0.endDate > $0.startDate }
+                let interno = DispatchGroup()
+                var metriDi: [Int: Double] = [:]
+                for (i, allenamento) in trovati.enumerated() {
+                    var km = allenamento.totalDistance?.doubleValue(for: .meter()) ?? 0
+                    if km <= 0, #available(iOS 16.0, *) {
+                        km = allenamento.statistics(for: tipoDistanza)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0
+                    }
+                    if km > 0 {
+                        coda.sync { metriDi[i] = km }
+                        continue
+                    }
+                    let app = allenamento.sourceRevision.source.bundleIdentifier
+                    interno.enter()
+                    self.proporzionale(tipoDistanza, .meter(), allenamento.startDate, allenamento.endDate) { dist in
+                        self.proporzionale(tipoPassi, .count(), allenamento.startDate, allenamento.endDate) { passi in
+                            // la stessa app dell'allenamento; se non ha scritto niente, quella che ne ha di più (l'orologio)
+                            let metri = dist[app] ?? 0
+                            let stima = (passi[app] ?? passi.values.max() ?? 0) * self.metriPerPasso
+                            coda.sync { metriDi[i] = max(metri, stima) }
+                            interno.leave()
+                        }
+                    }
                 }
-                coda.sync { allenamenti = migliore; elenco = tutti }
-                gruppo.leave()
+                interno.notify(queue: coda) {
+                    var migliore = 0.0
+                    var tutti: [[String: Any]] = []
+                    for (i, allenamento) in trovati.enumerated() {
+                        guard let km = metriDi[i], km > 0 else { continue }
+                        tutti.append([
+                            "inizio": allenamento.startDate.timeIntervalSince1970 * 1000,
+                            "fine": allenamento.endDate.timeIntervalSince1970 * 1000,
+                            "metri": km,
+                        ])
+                        let durata = allenamento.endDate.timeIntervalSince(allenamento.startDate)
+                        let dentro = min(allenamento.endDate, fine).timeIntervalSince(max(allenamento.startDate, inizio))
+                        guard durata > 0, dentro > 0 else { continue }
+                        let intero = allenamento.startDate >= inizio.addingTimeInterval(-30 * 60) && allenamento.endDate <= fine.addingTimeInterval(60 * 60)
+                        migliore = max(migliore, intero ? km : km * min(1, dentro / durata))
+                    }
+                    allenamenti = migliore
+                    elenco = tutti
+                    gruppo.leave()
+                }
             })
 
             // 3. I passi, fonte per fonte (l'orologio, non il telefono in borsa), e il passo di ognuno.

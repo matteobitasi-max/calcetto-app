@@ -1945,7 +1945,9 @@ export async function partiteSenzaKm(): Promise<{ matchId: string; inizio: numbe
       const { inizio, fine } = orarioPartita({ data: p.data, durataMinuti: p.durataMinuti ?? 60 })
       return { matchId: p._id, inizio: inizio.getTime(), fine: fine.getTime(), miei: p.d?.find((x) => x._key === p.io) }
     })
-    .filter((p) => p.fine <= ora && (!p.miei || (p.miei.fonte === 'salute' && ora - p.fine < 86400_000)))
+    // i km presi da Salute si riprendono per tutta la settimana se cambiano: l'orologio (es. Garmin) può sincronizzarsi
+    // giorni dopo, e una versione nuova dell'app corregge così anche le letture sbagliate delle partite appena giocate
+    .filter((p) => p.fine <= ora && (!p.miei || p.miei.fonte === 'salute'))
     .map(({ miei, ...p }) => ({ ...p, km: miei?.km }))
 }
 

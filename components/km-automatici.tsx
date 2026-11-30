@@ -8,7 +8,7 @@ import { metriPartita, kmAutomatici, partiteEscluse, pochiKm, saluteDisponibile 
 
 // App per iPhone, con i km automatici attivi: all'apertura e quando l'app torna in primo piano
 // prende da Apple Salute / Health Connect i km delle mie partite finite (ultimi 7 giorni) a cui mancano,
-// e nelle 24 ore dopo la partita li riprende se in Salute sono cambiati (l'iPhone li scrive in ritardo).
+// e per tutta la settimana li riprende se in Salute sono cambiati (gli orologi li scrivono anche giorni dopo).
 // Apple permette di leggere Salute solo con l'app aperta: non si può fare a telefono in tasca.
 // Con l'app aperta si ricontrolla ogni pochi minuti: Garmin e gli altri orologi scrivono in Salute solo quando
 // si sincronizzano, spesso dopo la fine della partita, e i km devono arrivare anche senza riaprire l'app.
