@@ -323,6 +323,6 @@ export const comune: Record<string, string> = {
   "stima dai passi": "estimate from steps",
   "Perché questi km?": "Why these km?",
   "Allenamenti": "Workouts",
-  "Nessun allenamento letto: in Health Connect › Autorizzazioni app › The Cap attiva “Allenamento”, e controlla che Garmin Connect scriva le attività in Health Connect.": "No workout read: in Health Connect › App permissions › The Cap turn on “Exercise”, and check that Garmin Connect writes activities to Health Connect.",
+  "Nessun allenamento letto: in Health Connect › Autorizzazioni app › The Cap attiva “Allenamento”, e controlla che l’app dell’orologio (Fitbit, Garmin Connect…) condivida attività, passi e distanza con Health Connect.": "No workout read: in Health Connect › App permissions › The Cap turn on “Exercise”, and check that your watch app (Fitbit, Garmin Connect…) shares activities, steps and distance with Health Connect.",
   "Nessun allenamento letto: in Impostazioni › Salute › Accesso ai dati e dispositivi › The Cap attiva “Allenamenti”, e in Garmin Connect › App collegate › Apple Salute attiva le attività.": "No workout read: in Settings › Health › Data Access & Devices › The Cap turn on “Workouts”, and in Garmin Connect › Connected Apps › Apple Health turn on activities.",
 }

@@ -214,7 +214,7 @@ export function KmPartita({
             // nessun allenamento visto: quasi sempre è un permesso spento (Salute non dice all'app se la lettura è negata)
             <p className="font-sans text-amber-700 dark:text-amber-400">
               {nomeSalute() === 'Health Connect'
-                ? t('Nessun allenamento letto: in Health Connect › Autorizzazioni app › The Cap attiva “Allenamento”, e controlla che Garmin Connect scriva le attività in Health Connect.')
+                ? t('Nessun allenamento letto: in Health Connect › Autorizzazioni app › The Cap attiva “Allenamento”, e controlla che l’app dell’orologio (Fitbit, Garmin Connect…) condivida attività, passi e distanza con Health Connect.')
                 : t('Nessun allenamento letto: in Impostazioni › Salute › Accesso ai dati e dispositivi › The Cap attiva “Allenamenti”, e in Garmin Connect › App collegate › Apple Salute attiva le attività.')}
             </p>
           )}
