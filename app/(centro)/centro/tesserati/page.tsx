@@ -28,12 +28,15 @@ async function Tesserati() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl font-extrabold">🎽 Tesserati</h1>
           <p className="text-sm text-stone-500">
             {tesserati.length} {tesserati.length === 1 ? 'tesserato' : 'tesserati'} · {gruppi.length} {gruppi.length === 1 ? 'gruppo' : 'gruppi'}
           </p>
         </div>
+        <a href="/centro/quote" className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-bold text-white dark:bg-white dark:text-zinc-900">
+          💶 Quote e pagamenti
+        </a>
       </div>
 
       {/* il link per i genitori */}

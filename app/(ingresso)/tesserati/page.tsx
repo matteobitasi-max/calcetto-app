@@ -6,6 +6,9 @@ import { eta, mieiTesserati } from '@/lib/tesserati'
 import { Card } from '@/components/ui'
 import { CertificatoForm } from '@/components/certificato-form'
 import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
+import { addebitiDi, bachecaDi, euro, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
+import { paga } from '@/app/pagamenti-tesserati-actions'
+import { SubmitButton } from '@/components/submit-button'
 
 // I miei tesserati: i figli che ho iscritto (o io stesso) nei centri sportivi, con il gruppo in cui sono.
 export default function MieiTesseratiPage({ searchParams }: PageProps<'/tesserati'>) {
@@ -15,13 +18,17 @@ export default function MieiTesseratiPage({ searchParams }: PageProps<'/tesserat
 async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>['searchParams'] }) {
   const utente = await getUtente()
   if (!utente) redirect('/sign-in?redirect_url=/tesserati')
-  const [{ iscritti }, tesserati] = await Promise.all([searchParams, mieiTesserati(utente.id)])
+  const [{ iscritti, pagamento }, tesserati] = await Promise.all([searchParams, mieiTesserati(utente.id)])
   const ids = tesserati.map((t) => t.id)
   const centriIds = [...new Set(tesserati.map((t) => t.centro))]
-  const [gruppi, centri, certificati] = await Promise.all([
+  const [gruppi, centri, certificati, addebiti, bacheca, online] = await Promise.all([
     sanity.fetch<{ tesserato: string; gruppo: string }[]>(`*[_type == "player" && tesserato in $ids && attivo != false]{tesserato, "gruppo": lega->nome}`, { ids }),
     sanity.fetch<{ _id: string; nome: string }[]>(`*[_type == "centro" && _id in $ids]{_id, nome}`, { ids: centriIds }),
     ultimiCertificati(ids),
+    addebitiDi(ids),
+    bachecaDi(ids),
+    // i centri che hanno attivato i pagamenti dall'app
+    Promise.all(centriIds.map(async (c) => [c, stripeConfigurato() && !!(await stripeDelCentro(c))?.pronto] as const)).then((x) => new Map(x)),
   ])
   const nomeCentro = new Map(centri.map((c) => [c._id, c.nome]))
 
@@ -31,6 +38,11 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
       {iscritti && (
         <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
           ✅ Iscrizione inviata. Il centro vi mette nel gruppo giusto: quando succede, il gruppo compare qui e nell’app.
+        </p>
+      )}
+      {pagamento === 'fatto' && (
+        <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
+          ✅ Grazie! Con carta il pagamento è subito registrato; con SEPA o bonifico risulta “in arrivo” finché la banca lo conferma.
         </p>
       )}
       {tesserati.length === 0 ? (
@@ -77,6 +89,57 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                       </div>
                     )
                   })()}
+                  {/* da pagare */}
+                  {addebiti.some((a) => a.tesserato === t.id) && (
+                    <div className="space-y-1.5 border-t border-zinc-100 pt-2 dark:border-zinc-800">
+                      <p className="text-sm font-semibold">💶 Quote</p>
+                      <ul className="space-y-1.5">
+                        {addebiti
+                          .filter((a) => a.tesserato === t.id)
+                          .slice(0, 8)
+                          .map((a) => (
+                            <li key={a.id} className="flex items-center gap-2 text-sm">
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate">{a.descrizione}</span>
+                                <span className={`block text-xs ${a.stato === 'pagato' ? 'text-green-700 dark:text-green-400' : a.scaduto ? 'font-semibold text-red-600' : 'text-zinc-500'}`}>
+                                  {a.stato === 'pagato'
+                                    ? '✓ Pagato'
+                                    : a.stato === 'in_attesa'
+                                      ? '⏳ In arrivo (SEPA o bonifico)'
+                                      : a.scaduto
+                                        ? `Scaduto il ${a.scadenza.split('-').reverse().join('/')}`
+                                        : `Entro il ${a.scadenza.split('-').reverse().join('/')}`}
+                                </span>
+                              </span>
+                              <span className="font-bold tabular-nums">{euro(a.importo)}</span>
+                              {a.stato === 'da_pagare' && online.get(t.centro) && (
+                                <form action={paga.bind(null, a.id)}>
+                                  <SubmitButton className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">Paga</SubmitButton>
+                                </form>
+                              )}
+                            </li>
+                          ))}
+                      </ul>
+                      {addebiti.some((a) => a.tesserato === t.id && a.stato === 'da_pagare') && !online.get(t.centro) && (
+                        <p className="text-xs text-zinc-500">Si paga al centro (contanti, POS o bonifico): il centro lo segna come pagato.</p>
+                      )}
+                    </div>
+                  )}
+                  {/* bacheca: i messaggi del centro e dell'allenatore per questo tesserato */}
+                  {bacheca.some((b) => b.tesserato === t.id) && (
+                    <div className="space-y-1 border-t border-zinc-100 pt-2 dark:border-zinc-800">
+                      <p className="text-sm font-semibold">📌 Bacheca</p>
+                      {bacheca
+                        .filter((b) => b.tesserato === t.id)
+                        .slice(0, 3)
+                        .map((b) => (
+                          <p key={b.id} className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+                            <span className="mr-1 text-xs text-amber-700 dark:text-amber-400">{new Date(b.il).toLocaleDateString('it-IT')}</span>
+                            {b.testo}
+                          </p>
+                        ))}
+                    </div>
+                  )}
                 </Card>
               </li>
             )

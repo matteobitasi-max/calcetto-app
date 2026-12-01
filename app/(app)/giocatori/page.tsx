@@ -92,7 +92,12 @@ async function Rosa({ searchParams }: { searchParams: PageProps<'/giocatori'>['s
               </ButtonLink>
               {/* gruppo di un centro sportivo: i giocatori arrivano dai tesserati del centro */}
               {me.lega.centro ? (
-                <ButtonLink href="/giocatori/tesserati">🎽 {t('Dai tesserati')}</ButtonLink>
+                <>
+                  <ButtonLink href="/giocatori/pagamenti" variant="secondary">
+                    💶 {t('Pagamenti')}
+                  </ButtonLink>
+                  <ButtonLink href="/giocatori/tesserati">🎽 {t('Dai tesserati')}</ButtonLink>
+                </>
               ) : (
                 <ButtonLink href="/giocatori/nuovo">+ {t('Giocatore')}</ButtonLink>
               )}

@@ -15,7 +15,8 @@ const SEZIONI = [
 // Le sezioni del gestionale, a pillole (sul telefono scorrono di lato).
 export function MenuCentro() {
   const percorso = usePathname()
-  const attiva = (href: string) => (href === '/centro' ? percorso === '/centro' || percorso.startsWith('/centro/prenot') : percorso.startsWith(href))
+  const attiva = (href: string) =>
+    href === '/centro' ? percorso === '/centro' || percorso.startsWith('/centro/prenot') : href === '/centro/tesserati' ? percorso.startsWith(href) || percorso.startsWith('/centro/quote') : percorso.startsWith(href)
   return (
     <nav className="-mx-1 hidden gap-1.5 overflow-x-auto px-1 lg:flex">
       {SEZIONI.map((s) => (
@@ -48,7 +49,7 @@ export function MenuCentroBasso() {
   const attiva = (href: string) => {
     if (href === '/centro') return (percorso === '/centro' && (!vista || vista === 'giorno')) || percorso.startsWith('/centro/prenot')
     if (href.startsWith('/centro?')) return percorso === '/centro' && (vista === 'mese' || vista === 'settimana')
-    if (href === '/centro/altro') return ['/centro/altro', '/centro/statistiche', '/centro/impostazioni', '/centro/clienti', '/centro/tesserati'].some((x) => percorso.startsWith(x))
+    if (href === '/centro/altro') return ['/centro/altro', '/centro/statistiche', '/centro/impostazioni', '/centro/clienti', '/centro/tesserati', '/centro/quote'].some((x) => percorso.startsWith(x))
     return percorso.startsWith(href)
   }
   return (

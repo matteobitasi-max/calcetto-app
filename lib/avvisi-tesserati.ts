@@ -2,6 +2,7 @@ import 'server-only'
 import { sanity } from './sanity'
 import { inviaAUtenti } from './push'
 import { certificatiDaAvvisare, segnaAvvisato } from './certificati'
+import { allineaAddebiti, sollecitiAutomatici } from './pagamenti-tesserati'
 
 // Avvisi automatici dei tesserati, dal controllo programmato (app/api/cron/promemoria):
 // certificato medico in scadenza (un mese prima) e scaduto, alla famiglia e al centro.
@@ -35,5 +36,8 @@ export async function avvisiCertificati(oggi = new Date().toISOString().slice(0,
 // Tutti gli avvisi dei tesserati (il controllo programmato li chiama una volta l'ora).
 export async function avvisiTesserati(ora: Date) {
   const certificati = await avvisiCertificati(ora.toISOString().slice(0, 10))
-  return { certificati }
+  // le quote mensili del nuovo mese (e quelle di chi è entrato in un gruppo), poi i solleciti di chi non ha pagato
+  const addebiti = await allineaAddebiti().catch((e) => (console.error('addebiti', e), 0))
+  const solleciti = await sollecitiAutomatici().catch((e) => (console.error('solleciti', e), 0))
+  return { certificati, addebiti, solleciti }
 }

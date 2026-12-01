@@ -10,6 +10,9 @@ export default function AltroPage() {
       <Link href="/centro/tesserati" className={voce}>
         🎽 Tesserati <span className="text-stone-400">›</span>
       </Link>
+      <Link href="/centro/quote" className={voce}>
+        💶 Quote dei tesserati <span className="text-stone-400">›</span>
+      </Link>
       <Link href="/centro/clienti" className={voce}>
         👥 Clienti <span className="text-stone-400">›</span>
       </Link>

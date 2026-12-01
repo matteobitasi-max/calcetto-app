@@ -11,6 +11,7 @@ import { regalaClub, togliClubRegalato } from '@/lib/abbonamenti'
 import { inviaAUtenti } from '@/lib/push'
 import { creaTesserato, eliminaTesserato, eta, mettiInGruppo, registraConsenso, tesserato, togliDaGruppo } from '@/lib/tesserati'
 import { MAX_BYTE, TIPI_FILE, salvaCertificato, type TipoCertificato } from '@/lib/certificati'
+import { allineaAddebiti } from '@/lib/pagamenti-tesserati'
 
 export type EsitoTesserati = { error?: string; ok?: boolean } | undefined
 type FormState = EsitoTesserati
@@ -165,6 +166,8 @@ export async function spostaTesserato(tesseratoId: string, da: string | null, a:
     await gruppoDelCentro(centro, da)
     await togliDaGruppo(t.id, da)
   }
+  // le quote del nuovo gruppo: subito da pagare
+  if (a) await allineaAddebiti(centro._id).catch(() => undefined)
   aggiorna()
 }
 
@@ -191,6 +194,7 @@ export async function nuovoTesserato(_prev: FormState, fd: FormData): Promise<Fo
     const t = await tesserato(id)
     if (t) await mettiInGruppo(t, gruppo)
   }
+  await allineaAddebiti(centro._id).catch(() => undefined)
   aggiorna()
   return { ok: true }
 }
@@ -221,6 +225,7 @@ export async function aggiungiTesseratoAlGruppo(tesseratoId: string) {
   const t = await tesserato(tesseratoId)
   if (!t || t.centro !== me.lega.centro) throw new Error('Tesserato non trovato')
   await mettiInGruppo(t, me.lega._id)
+  await allineaAddebiti(t.centro).catch(() => undefined)
   revalidatePath('/giocatori', 'layout')
 }
 
