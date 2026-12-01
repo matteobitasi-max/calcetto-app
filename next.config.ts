@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
   experimental: {
     // Le foto profilo vengono ridimensionate nel browser, ma lasciamo margine.
     serverActions: { bodySizeLimit: "5mb" },
+    // tornando su una pagina vista da meno di 30 secondi (es. Home → Rosa → Home) compare subito, senza
+    // aspettare il server; ogni modifica (revalidatePath) e "tira per aggiornare" la ricaricano comunque
+    staleTimes: { dynamic: 30 },
   },
   turbopack: {
     rules: {

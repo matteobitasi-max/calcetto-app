@@ -36,7 +36,23 @@ export function sql() {
 // ogni lettura costa una sola richiesta al database, e i dati si scaricano di nuovo solo se qualcosa è cambiato.
 let cache: { versione: string; docs: Documento[] } | null = null
 
-async function tuttiIDocumenti(): Promise<Documento[]> {
+// Una pagina fa molte letture, spesso insieme: il controllo della versione si fa una volta sola e vale per
+// le letture dei prossimi 400 ms (abbastanza per la stessa pagina, troppo poco per vedere dati vecchi:
+// le scritture fatte da questo server aggiornano subito la memoria).
+const VALIDITA_CONTROLLO_MS = 400
+let controllo: { il: number; docs: Promise<Documento[]> } | null = null
+
+function tuttiIDocumenti(): Promise<Documento[]> {
+  if (controllo && Date.now() - controllo.il < VALIDITA_CONTROLLO_MS) return controllo.docs
+  const docs = scaricaSeCambiati()
+  controllo = { il: Date.now(), docs }
+  docs.catch(() => {
+    controllo = null
+  })
+  return docs
+}
+
+async function scaricaSeCambiati(): Promise<Documento[]> {
   const [riga] = await sql()<{ versione: string; docs: Documento[] | null }[]>`
     select v.n::text as versione,
       case when v.n::text = ${cache?.versione ?? ''} then null
@@ -105,11 +121,14 @@ export const dopoScrittura = (f: Ascoltatore) => void ascoltatori.push(f)
 async function applica(mutazioni: Mutazione[]) {
   const fotoCancellate: string[] = []
   let scritti: Documento[] = []
+  let nuovaMemoria: typeof cache = null
   const esito = await sql().begin(async (tx) => {
     // una scrittura alla volta: niente modifiche contemporanee che si sovrascrivono
     await tx`lock table documenti in share row exclusive mode`
-    const righe = await tx<{ doc: Documento }[]>`select doc from documenti`
-    const tutti = new Map(righe.map((r) => [r.doc._id, r.doc]))
+    // con la memoria già aggiornata (stessa versione) non si rilegge tutto l'archivio
+    const [{ n: versionePrima }] = await tx<{ n: string }[]>`select n::text as n from versione where id = 1`
+    const base = cache?.versione === versionePrima ? cache.docs : (await tx<{ doc: Documento }[]>`select doc from documenti`).map((r) => r.doc)
+    const tutti = new Map(base.map((d) => [d._id, d]))
     const toccati = new Map<string, Documento | null>()
     const ora = new Date().toISOString()
     const rev = nuovaRevisione()
@@ -177,8 +196,16 @@ async function applica(mutazioni: Mutazione[]) {
           on conflict (id) do update set tipo = excluded.tipo, doc = excluded.doc, aggiornato = excluded.aggiornato`
     }
     scritti = [...[...toccati.values()].filter((d): d is Documento => !!d), ...eliminati]
+    // la memoria si aggiorna con i documenti appena scritti (niente nuovo download alla prossima lettura)
+    const [{ n: versioneDopo }] = await tx<{ n: string }[]>`select n::text as n from versione where id = 1`
+    nuovaMemoria = { versione: versioneDopo, docs: [...tutti.values()] }
     return { transactionId: rev, results: risultati, documentIds: risultati.map((r) => r.id) }
   })
+  // solo a scrittura riuscita (se la transazione è annullata la memoria resta com'era)
+  if (nuovaMemoria) {
+    cache = nuovaMemoria
+    controllo = null
+  }
   for (const f of ascoltatori) {
     try {
       f(scritti)
