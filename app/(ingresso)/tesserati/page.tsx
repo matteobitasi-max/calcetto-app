@@ -10,6 +10,7 @@ import { addebitiDi, bachecaDi, euro, stripeConfigurato, stripeDelCentro } from 
 import { paga } from '@/app/pagamenti-tesserati-actions'
 import { SubmitButton } from '@/components/submit-button'
 import { LinkFiglio } from '@/components/link-figlio'
+import { getT } from '@/lib/lingua'
 
 // I miei tesserati: i figli che ho iscritto (o io stesso) nei centri sportivi, con il gruppo in cui sono.
 export default function MieiTesseratiPage({ searchParams }: PageProps<'/tesserati'>) {
@@ -19,7 +20,8 @@ export default function MieiTesseratiPage({ searchParams }: PageProps<'/tesserat
 async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>['searchParams'] }) {
   const utente = await getUtente()
   if (!utente) redirect('/sign-in?redirect_url=/tesserati')
-  const [{ iscritti, pagamento }, tesserati] = await Promise.all([searchParams, mieiTesserati(utente.id)])
+  const [{ iscritti, pagamento }, tesserati, tr] = await Promise.all([searchParams, mieiTesserati(utente.id), getT()])
+  const data = (g: string) => tr.data(`${g}T12:00:00Z`, { day: 'numeric', month: 'numeric', year: 'numeric' })
   const ids = tesserati.map((t) => t.id)
   const centriIds = [...new Set(tesserati.map((t) => t.centro))]
   const [gruppi, centri, certificati, addebiti, bacheca, online] = await Promise.all([
@@ -35,19 +37,19 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">🎽 I miei tesserati</h1>
+      <h1 className="text-xl font-bold">🎽 {tr('I miei tesserati')}</h1>
       {iscritti && (
         <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
-          ✅ Iscrizione inviata. Il centro vi mette nel gruppo giusto: quando succede, il gruppo compare qui e nell’app.
+          ✅ {tr('Iscrizione inviata. Il centro vi mette nel gruppo giusto: quando succede, il gruppo compare qui e nell’app.')}
         </p>
       )}
       {pagamento === 'fatto' && (
         <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
-          ✅ Grazie! Con carta il pagamento è subito registrato; con SEPA o bonifico risulta “in arrivo” finché la banca lo conferma.
+          ✅ {tr('Grazie! Con carta il pagamento è subito registrato; con SEPA o bonifico risulta “in arrivo” finché la banca lo conferma.')}
         </p>
       )}
       {tesserati.length === 0 ? (
-        <Card className="text-sm text-zinc-500">Non hai ancora iscritto nessuno. Il centro sportivo ti manda il link d’iscrizione.</Card>
+        <Card className="text-sm text-zinc-500">{tr('Non hai ancora iscritto nessuno. Il centro sportivo ti manda il link d’iscrizione.')}</Card>
       ) : (
         <ul className="space-y-2">
           {tesserati.map((t) => {
@@ -57,33 +59,33 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                 <Card className="space-y-1">
                   <p className="font-semibold">
                     {t.nome} {t.cognome}
-                    {t.account === utente.id && <span className="ml-1 text-xs font-normal text-zinc-500">(tu)</span>}
+                    {t.account === utente.id && <span className="ml-1 text-xs font-normal text-zinc-500">({tr('tu')})</span>}
                   </p>
                   <p className="text-sm text-zinc-500">
-                    {nomeCentro.get(t.centro) ?? 'Centro sportivo'}
-                    {eta(t.dataNascita) != null && ` · ${eta(t.dataNascita)} anni`}
+                    {nomeCentro.get(t.centro) ?? tr('Centro sportivo')}
+                    {eta(t.dataNascita) != null && ` · ${tr('{n} anni', { n: eta(t.dataNascita)! })}`}
                   </p>
-                  <p className="text-sm">{suoi.length ? `👥 ${suoi.join(', ')}` : '⏳ In attesa di un gruppo'}</p>
+                  <p className="text-sm">{suoi.length ? `👥 ${suoi.join(', ')}` : `⏳ ${tr('In attesa di un gruppo')}`}</p>
                   {t.tutore === utente.id && !t.account && <LinkFiglio tesserato={t.id} nome={t.nome} sotto14={(eta(t.dataNascita) ?? 0) < 14} />}
-                  {t.tutore === utente.id && t.account && <p className="text-xs text-zinc-500">📱 Ha il suo account collegato</p>}
+                  {t.tutore === utente.id && t.account && <p className="text-xs text-zinc-500">📱 {tr('Ha il suo account collegato')}</p>}
                   {(() => {
                     const c = certificati.get(t.id)
                     const s = statoCertificato(c)
-                    const scade = c ? c.scadenza.split('-').reverse().join('/') : ''
+                    const scade = c ? data(c.scadenza) : ''
                     return (
                       <div className="space-y-1.5 border-t border-zinc-100 pt-2 dark:border-zinc-800">
                         <p className={`text-sm font-semibold ${s === 'valido' ? 'text-green-700 dark:text-green-400' : s === 'mancante' ? 'text-zinc-500' : 'text-red-600'}`}>
                           🩺{' '}
                           {s === 'mancante'
-                            ? 'Certificato medico da caricare'
+                            ? tr('Certificato medico da caricare')
                             : s === 'scaduto'
-                              ? `Certificato scaduto il ${scade}`
+                              ? tr('Certificato scaduto il {data}', { data: scade })
                               : s === 'in_scadenza'
-                                ? `Certificato in scadenza il ${scade}`
-                                : `Certificato valido fino al ${scade}`}
+                                ? tr('Certificato in scadenza il {data}', { data: scade })
+                                : tr('Certificato valido fino al {data}', { data: scade })}
                           {c && (
                             <a href={`/api/certificato/${c.id}`} target="_blank" className="ml-2 font-normal text-zinc-500 underline">
-                              vedi
+                              {tr('vedi')}
                             </a>
                           )}
                         </p>
@@ -96,7 +98,7 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                   {/* i pagamenti sono del genitore (o dell'adulto che si è iscritto da solo), non del figlio */}
                   {(t.tutore ? t.tutore === utente.id : t.account === utente.id) && addebiti.some((a) => a.tesserato === t.id) && (
                     <div className="space-y-1.5 border-t border-zinc-100 pt-2 dark:border-zinc-800">
-                      <p className="text-sm font-semibold">💶 Quote</p>
+                      <p className="text-sm font-semibold">💶 {tr('Quote')}</p>
                       <ul className="space-y-1.5">
                         {addebiti
                           .filter((a) => a.tesserato === t.id)
@@ -107,38 +109,38 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                                 <span className="block truncate">{a.descrizione}</span>
                                 <span className={`block text-xs ${a.stato === 'pagato' ? 'text-green-700 dark:text-green-400' : a.scaduto ? 'font-semibold text-red-600' : 'text-zinc-500'}`}>
                                   {a.stato === 'pagato'
-                                    ? '✓ Pagato'
+                                    ? `✓ ${tr('Pagato')}`
                                     : a.stato === 'in_attesa'
-                                      ? '⏳ In arrivo (SEPA o bonifico)'
+                                      ? `⏳ ${tr('In arrivo (SEPA o bonifico)')}`
                                       : a.scaduto
-                                        ? `Scaduto il ${a.scadenza.split('-').reverse().join('/')}`
-                                        : `Entro il ${a.scadenza.split('-').reverse().join('/')}`}
+                                        ? tr('Scaduto il {data}', { data: data(a.scadenza) })
+                                        : tr('Entro il {data}', { data: data(a.scadenza) })}
                                 </span>
                               </span>
                               <span className="font-bold tabular-nums">{euro(a.importo)}</span>
                               {a.stato === 'da_pagare' && online.get(t.centro) && (
                                 <form action={paga.bind(null, a.id)}>
-                                  <SubmitButton className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">Paga</SubmitButton>
+                                  <SubmitButton className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">{tr('Paga')}</SubmitButton>
                                 </form>
                               )}
                             </li>
                           ))}
                       </ul>
                       {addebiti.some((a) => a.tesserato === t.id && a.stato === 'da_pagare') && !online.get(t.centro) && (
-                        <p className="text-xs text-zinc-500">Si paga al centro (contanti, POS o bonifico): il centro lo segna come pagato.</p>
+                        <p className="text-xs text-zinc-500">{tr('Si paga al centro (contanti, POS o bonifico): il centro lo segna come pagato.')}</p>
                       )}
                     </div>
                   )}
                   {/* bacheca: i messaggi del centro e dell'allenatore per questo tesserato */}
                   {bacheca.some((b) => b.tesserato === t.id) && (
                     <div className="space-y-1 border-t border-zinc-100 pt-2 dark:border-zinc-800">
-                      <p className="text-sm font-semibold">📌 Bacheca</p>
+                      <p className="text-sm font-semibold">📌 {tr('Bacheca')}</p>
                       {bacheca
                         .filter((b) => b.tesserato === t.id)
                         .slice(0, 3)
                         .map((b) => (
                           <p key={b.id} className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
-                            <span className="mr-1 text-xs text-amber-700 dark:text-amber-400">{new Date(b.il).toLocaleDateString('it-IT')}</span>
+                            <span className="mr-1 text-xs text-amber-700 dark:text-amber-400">{tr.data(b.il, { day: 'numeric', month: 'short' })}</span>
                             {b.testo}
                           </p>
                         ))}
@@ -151,7 +153,7 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
         </ul>
       )}
       <Link href="/" className="block text-center text-sm font-semibold text-green-700 hover:underline dark:text-green-400">
-        Vai all’app ›
+        {tr('Vai all’app ›')}
       </Link>
     </div>
   )

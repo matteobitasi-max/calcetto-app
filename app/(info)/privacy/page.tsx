@@ -11,7 +11,7 @@ export default async function PrivacyPage() {
   return (
     <>
       <h1>Informativa sulla privacy</h1>
-      <p>Ultimo aggiornamento: 30 novembre 2026.</p>
+      <p>Ultimo aggiornamento: 1 dicembre 2026.</p>
       <p>
         TheCap è un&apos;app per organizzare partite di calcetto tra amici: convocazioni, formazioni, risultati e quote. Il titolare del
         trattamento è <b>{TITOLARE}</b>, contattabile a <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>.
@@ -29,7 +29,8 @@ export default async function PrivacyPage() {
         </li>
         <li>
           <b>Attività nella lega</b>: risposte alle convocazioni, squadre, gol, MVP, statistiche e lo stato di pagamento delle quote.
-          L&apos;app non tratta dati di pagamento: i pagamenti avvengono fuori dall&apos;app (es. Satispay).
+          Per le quote delle leghe l&apos;app non tratta dati di pagamento: si paga fuori dall&apos;app (es. Satispay). Per le quote dei
+          centri sportivi vedi più sotto (&quot;Tesserati dei centri sportivi&quot;).
         </li>
         <li>
           <b>Foto e video</b>: la foto profilo, le foto della lega e, se l&apos;organizzatore le collega, le interviste video
@@ -84,7 +85,8 @@ export default async function PrivacyPage() {
           chat per ricevere gli avvisi) · <b>Google Calendar</b> (solo per i centri che lo collegano) ·{' '}
           <b>Google Firebase</b> e i servizi di notifica di <b>Apple</b> e <b>Google</b> (notifiche) · <b>Strava</b> (solo se lo
           colleghi, per i km) · <b>YouTube</b> (solo per le interviste video, se l&apos;organizzatore collega una playlist) ·{' '}
-          <b>Apple</b> e <b>Google</b> con <b>RevenueCat</b> (abbonamento Pro).
+          <b>Apple</b> e <b>Google</b> con <b>RevenueCat</b> (abbonamento Pro) · <b>Stripe</b> (solo per le quote dei centri sportivi
+          che lo collegano).
         </li>
         <li>Alcuni di questi fornitori possono trattare i dati fuori dall&apos;UE, con le garanzie previste dal GDPR.</li>
       </ul>
@@ -141,10 +143,54 @@ export default async function PrivacyPage() {
         </li>
       </ul>
 
+      <h2>Tesserati dei centri sportivi</h2>
+      <p>
+        Un centro sportivo può gestire con The Cap i suoi tesserati (spesso minori): gruppi e allenatori, presenze, certificato medico e quote.
+      </p>
+      <ul>
+        <li>
+          <b>Chi è il titolare</b>: per questi dati il titolare del trattamento è il <b>centro sportivo</b> (o l&apos;associazione) a cui
+          ci si iscrive; The Cap li tratta per suo conto come <b>responsabile del trattamento</b> (art. 28 GDPR). Per i diritti su questi dati
+          ci si rivolge al centro; noi lo aiutiamo a rispondere.
+        </li>
+        <li>
+          <b>Quali dati</b>: nome, cognome e data di nascita del tesserato; contatti del genitore (o del tesserato maggiorenne); gruppi,
+          allenatori e presenze; stato del certificato medico; quote, pagamenti e ricevute; i messaggi della bacheca (solleciti).
+        </li>
+        <li>
+          <b>Minori e consenso del genitore</b>: i minori li iscrive un genitore (o chi ne fa le veci), che dà il consenso al trattamento dei
+          loro dati; il consenso si salva con la data e si può revocare scrivendo al centro o a noi. Sotto i 14 anni un minore può avere un
+          account suo solo se lo attiva il genitore (art. 8 GDPR e art. 2-quinquies del Codice privacy): anche questo consenso si salva con
+          la data. I pagamenti restano sempre al genitore.
+        </li>
+        <li>
+          <b>Certificato medico</b>: è un dato relativo alla salute (art. 9 GDPR), trattato perché necessario per l&apos;attività sportiva e
+          con il consenso del genitore o del tesserato. Il file sta nel nostro archivio privato e lo vedono solo il centro e la famiglia;
+          l&apos;allenatore vede soltanto se è valido e fino a quando. Prima della scadenza mandiamo un avviso alla famiglia e al centro.
+        </li>
+        <li>
+          <b>Chi vede cosa</b>: il centro vede tutti i suoi tesserati; ogni allenatore solo quelli dei suoi gruppi (schede, presenze e se sono
+          in regola con le quote, non il certificato); ogni famiglia solo i propri.
+        </li>
+        <li>
+          <b>Pagamenti</b>: se il centro collega <b>Stripe</b>, le quote si pagano dall&apos;app con Stripe e i soldi vanno al centro. I dati
+          della carta o del conto li tratta Stripe (che per i propri obblighi, ad esempio antiriciclaggio, agisce come titolare autonomo):
+          The Cap non li vede né li conserva; riceve solo l&apos;esito del pagamento. Il centro può anche segnare a mano i pagamenti in
+          contanti, POS o bonifico. Per ogni pagamento si conserva la ricevuta.
+        </li>
+        <li>
+          <b>Centro notifiche</b>: le notifiche che ricevi restano nell&apos;app per 90 giorni.
+        </li>
+        <li>
+          <b>Conservazione</b>: finché il tesserato è iscritto al centro e poi per il tempo che il centro deve tenerli per legge (ad esempio
+          le ricevute, per gli obblighi fiscali); il certificato medico finché è valido e poi fino alla fine della stagione.
+        </li>
+      </ul>
+
       <h2>Minori</h2>
       <p>
-        L&apos;app è pensata per persone dai 14 anni in su. Per pubblicare foto e video di minori di 18 anni serve il consenso di chi ne
-        esercita la responsabilità genitoriale.
+        L&apos;app è pensata per persone dai 14 anni in su, salvo i tesserati dei centri sportivi iscritti da un genitore (vedi sopra). Per
+        pubblicare foto e video di minori di 18 anni serve il consenso di chi ne esercita la responsabilità genitoriale.
       </p>
     </>
   )
@@ -155,7 +201,7 @@ function InEnglish() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p>Last updated: 30 November 2026.</p>
+      <p>Last updated: 1 December 2026.</p>
       <p>
         TheCap is an app to organise five-a-side football matches among friends: call-ups, line-ups, results and fees. The data controller
         is <b>{TITOLARE}</b>, reachable at <a href={`mailto:${CONTATTO_EMAIL}`}>{CONTATTO_EMAIL}</a>.
@@ -173,7 +219,7 @@ function InEnglish() {
         </li>
         <li>
           <b>League activity</b>: call-up replies, teams, goals, MVPs, stats and fee payment status. The app does not process payment
-          data: payments happen outside the app (e.g. Satispay).
+          data for league fees: they are paid outside the app (e.g. Satispay). For sports centre fees see below (&quot;Sports centre members&quot;).
         </li>
         <li>
           <b>Photos and videos</b>: your profile photo, league photos and, if the organiser links them, video interviews published on
@@ -218,7 +264,7 @@ function InEnglish() {
           alerts) · <b>Google Calendar</b> (only for centres that connect it) · <b>Google Firebase</b> and the
           notification services of <b>Apple</b> and <b>Google</b> (notifications) · <b>Strava</b> (only if you connect it, for km) ·{' '}
           <b>YouTube</b> (only for video interviews, if the organiser links a playlist) · <b>Apple</b> and <b>Google</b> with{' '}
-          <b>RevenueCat</b> (Pro subscription).
+          <b>RevenueCat</b> (Pro subscription) · <b>Stripe</b> (only for the fees of sports centres that connect it).
         </li>
         <li>Some of these providers may process data outside the EU, with the safeguards required by the GDPR.</li>
       </ul>
@@ -277,10 +323,51 @@ function InEnglish() {
         the two are linked.
       </p>
 
+      <h2>Sports centre members</h2>
+      <p>A sports centre can manage its members (often minors) with The Cap: groups and coaches, attendance, medical certificate and fees.</p>
+      <ul>
+        <li>
+          <b>Controller</b>: for this data the controller is the <b>sports centre</b> (or club) you join; The Cap processes it on its behalf as{' '}
+          <b>processor</b> (Art. 28 GDPR). To exercise your rights on this data, contact the centre; we help it reply.
+        </li>
+        <li>
+          <b>What data</b>: the member&apos;s first name, last name and date of birth; contact details of the parent (or of the adult member);
+          groups, coaches and attendance; medical certificate status; fees, payments and receipts; bulletin board messages (reminders).
+        </li>
+        <li>
+          <b>Minors and parental consent</b>: minors are enrolled by a parent (or guardian), who consents to the processing of their data; the
+          consent is stored with its date and can be withdrawn by writing to the centre or to us. Under 14, a minor can have their own
+          account only if the parent activates it (Art. 8 GDPR and Art. 2-quinquies of the Italian Privacy Code): this consent is also stored
+          with its date. Payments always stay with the parent.
+        </li>
+        <li>
+          <b>Medical certificate</b>: it is health data (Art. 9 GDPR), processed because it is required for the sporting activity and with the
+          consent of the parent or adult member. The file is kept in our private storage and only the centre and the family can see it; coaches
+          only see whether it is valid and until when. Before it expires we notify the family and the centre.
+        </li>
+        <li>
+          <b>Who sees what</b>: the centre sees all its members; each coach only those in their groups (profiles, attendance and whether fees are
+          paid, not the certificate); each family only its own.
+        </li>
+        <li>
+          <b>Payments</b>: if the centre connects <b>Stripe</b>, fees are paid in the app with Stripe and the money goes to the centre. Card or
+          account details are processed by Stripe (an independent controller for its own obligations, e.g. anti-money laundering): The Cap
+          neither sees nor stores them and only receives the payment outcome. The centre can also record cash, card terminal or bank transfer
+          payments manually. A receipt is kept for each payment.
+        </li>
+        <li>
+          <b>Notification centre</b>: the notifications you receive stay in the app for 90 days.
+        </li>
+        <li>
+          <b>Retention</b>: while the member is enrolled with the centre and then for as long as the centre must keep them by law (e.g. receipts,
+          for tax purposes); the medical certificate while it is valid and then until the end of the season.
+        </li>
+      </ul>
+
       <h2>Minors</h2>
       <p>
-        The app is intended for people aged 14 and over. Publishing photos or videos of under-18s requires the consent of their parent or
-        guardian.
+        The app is intended for people aged 14 and over, except sports centre members enrolled by a parent (see above). Publishing photos or
+        videos of under-18s requires the consent of their parent or guardian.
       </p>
     </>
   )
