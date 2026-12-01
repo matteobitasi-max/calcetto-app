@@ -4,7 +4,7 @@
 // una volta per apertura, solo nell'app (nativa o installata) o con ?intro=1, mai con "riduci movimento".
 // Un tocco la salta. Nell'app nativa, appena c'è la schermata, si toglie lo splash nativo (stesso verde).
 
-export const SCRIPT_INTRO = `(function(){try{var h=document.documentElement,q=location.search.indexOf('intro=1')>=0,c=window.Capacitor,app=(c&&c.isNativePlatform&&c.isNativePlatform())||matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(matchMedia('(prefers-reduced-motion: reduce)').matches&&!q)return;var v=null;try{v=sessionStorage.getItem('intro')}catch(e){}if(!q&&(!app||v))return;try{sessionStorage.setItem('intro','1')}catch(e){}h.setAttribute('data-intro','');var via=function(){h.removeAttribute('data-intro')};setTimeout(via,2700);addEventListener('pointerdown',function(){setTimeout(via,0)},{once:true})}catch(e){}})()`
+export const SCRIPT_INTRO = `(function(){try{var h=document.documentElement,q=location.search.indexOf('intro=1')>=0,c=window.Capacitor,app=(c&&c.isNativePlatform&&c.isNativePlatform())||matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(matchMedia('(prefers-reduced-motion: reduce)').matches&&!q)return;var v=null;try{v=sessionStorage.getItem('intro')}catch(e){}if(!q&&(!app||v))return;try{sessionStorage.setItem('intro','1')}catch(e){}h.setAttribute('data-intro','');var via=function(){h.removeAttribute('data-intro')};setTimeout(via,4200);addEventListener('pointerdown',function(){setTimeout(via,0)},{once:true})}catch(e){}})()`
 
 // Toglie lo splash nativo quando la pagina c'è (sotto c'è già l'animazione, o l'app).
 const SCRIPT_SPLASH = `(function(){try{var s=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SplashScreen;if(s)requestAnimationFrame(function(){s.hide({fadeOutDuration:150})})}catch(e){}})()`
@@ -39,7 +39,7 @@ export function IntroLogo() {
           <svg viewBox="0 0 24 24" className="intro-logo-svg" overflow="visible">
             <g className="intro-gocce">
               {GOCCE.map(([x, y, r], i) => (
-                <circle key={i} cx={12} cy={12} r={r} fill="#fff" style={{ '--gx': `${x}px`, '--gy': `${y}px`, animationDelay: `${0.8 + (i % 4) * 0.02}s` } as React.CSSProperties} />
+                <circle key={i} cx={12} cy={12} r={r} fill="#fff" style={{ '--gx': `${x}px`, '--gy': `${y}px`, animationDelay: `${1.12 + (i % 4) * 0.03}s` } as React.CSSProperties} />
               ))}
             </g>
             <path d={MACCHIA} fill="#fff" className="intro-macchia" />

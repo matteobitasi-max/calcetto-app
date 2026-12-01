@@ -399,4 +399,8 @@ export const comune: Record<string, string> = {
   "{n} certificato medico da sistemare": "{n} Attest zu klären",
   "{n} tesserati devono ancora pagare": "{n} Mitglieder müssen noch zahlen",
   "{n} tesserato deve ancora pagare": "{n} Mitglied muss noch zahlen",
+  "Da leggere": "Ungelesen",
+  "Prenotazioni": "Buchungen",
+  "Tesserati e quote": "Mitglieder und Beiträge",
+  "Nessuna notifica con questo filtro.": "Keine Benachrichtigungen mit diesem Filter.",
 }

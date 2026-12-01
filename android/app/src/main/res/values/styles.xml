@@ -18,5 +18,8 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+: niente icona nella schermata di avvio, solo il verde del campo -->
+        <item name="windowSplashScreenBackground">#008538</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_vuoto</item>
     </style>
 </resources>
