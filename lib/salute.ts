@@ -16,6 +16,8 @@ export const Salute = registerPlugin<{ distanza(o: { inizio: number; fine: numbe
 // al massimo 30 minuti prima e finisce al massimo un'ora dopo; uno più lungo solo per la parte dentro l'orario.
 const PRIMA_MS = 30 * 60_000
 const DOPO_MS = 60 * 60_000
+// un allenamento che copre almeno il 60% dell'orario della partita è la partita: i suoi km valgono da soli
+const COPERTURA_MIN = 0.6
 
 function metriAllenamento(a: AllenamentoSalute, inizio: number, fine: number) {
   const durata = a.fine - a.inizio
@@ -35,7 +37,9 @@ export async function fetteSalute(inizio: number, fine: number) {
     fette.push({ da, a: da + passo, metri: r?.metri ?? 0, fonte: r?.fonte })
   }
   const tutto = await Salute.distanza({ inizio, fine }).catch(() => null)
-  return { fette, totale: tutto?.metri ?? 0, fonte: tutto?.fonte, grezzi: tutto }
+  // il totale è quello che si salva (stesse regole di metriPartita), non il massimo grezzo del telefono
+  const scelto = await metriPartita(inizio, fine).catch(() => null)
+  return { fette, totale: scelto?.metri ?? tutto?.metri ?? 0, fonte: scelto?.fonte ?? tutto?.fonte, grezzi: tutto }
 }
 
 // Se in Salute c'è un allenamento dell'orologio durante la partita, si leggono anche i 15 minuti dopo la fine:
@@ -50,6 +54,10 @@ async function lettura(inizio: number, fine: number): Promise<Lettura> {
   // app per iPhone dalla build 22 e Android dalla 1.18: dati grezzi già calcolati bene, le regole sull'allenamento si applicano qui
   if ((r.versione ?? 0) >= 2 && Array.isArray(r.allenamenti)) {
     const allenamento = Math.max(0, ...r.allenamenti.map((a) => metriAllenamento(a, inizio, fine)))
+    // l'allenamento dell'orologio che copre buona parte della partita è il dato giusto: vale lui, anche se la
+    // distanza o la stima dai passi (fatte su tutto l'orario, compresi riscaldamento e camminate) sono più alte
+    const copertura = Math.max(0, ...r.allenamenti.filter((a) => a.metri > 0).map((a) => (Math.min(a.fine, fine) - Math.max(a.inizio, inizio)) / (fine - inizio)))
+    if (allenamento > 0 && copertura >= COPERTURA_MIN) return { metri: allenamento, fonte: 'allenamento', allenamento: true, vecchia: false }
     const distanza = r.distanza ?? 0
     const passi = r.passi ?? 0
     const metri = Math.max(distanza, allenamento, passi)
@@ -83,6 +91,8 @@ export async function metriPartita(inizio: number, fine: number): Promise<{ metr
     allenamento = dopo?.fonte === 'allenamento'
   }
   if (!allenamento) return { metri: base.metri, fonte: base.fonte }
+  // l'allenamento dell'orologio ha già vinto (conta intero, anche oltre la fine): niente lettura allargata
+  if (!base.vecchia && base.fonte === 'allenamento') return { metri: base.metri, fonte: base.fonte }
   const lunga = await lettura(inizio, fine + MARGINE_FINE_MS).catch(() => null)
   const scelta = lunga && lunga.metri >= base.metri ? lunga : base
   return { metri: scelta.metri, fonte: scelta.fonte }
