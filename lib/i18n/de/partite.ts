@@ -540,4 +540,6 @@ export const partite: Record<string, string> = {
   "Altri campi vicino a te": "Andere Plätze in deiner Nähe",
   "Ripeti": "Wiederholen",
   "Quota a testa (€, facoltativa)": "Beitrag pro Person (€, optional)",
+  "Prenotato": "Gebucht",
+  "Da prenotare": "Zu buchen",
 }

@@ -116,8 +116,9 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   // anche per le partite ricorrenti: diventa una prenotazione fissa (le prossime settimane, fino a 3 mesi)
   const puoPrenotare = true
   // di base: prenota se il campo scelto è un centro su The Cap, altrimenti "ho già il campo"
-  const statoOra: Stato = stato ?? (centroOk ? 'app' : 'prenotato')
-  const prenota = statoOra === 'app' && puoPrenotare
+  // "Prenota su The Cap" solo se il campo scelto è un centro convenzionato; altrimenti Prenotato / Da prenotare
+  const statoOra: Stato = stato === 'app' && !centroOk ? 'prenotato' : (stato ?? (centroOk ? 'app' : 'prenotato'))
+  const prenota = statoOra === 'app' && puoPrenotare && !!centroOk
 
   // la scelta in vigore: quella toccata, se ancora libera; altrimenti il consigliato all'ora della partita
   const tutti = [...(centroLiberi ? [centroLiberi] : []), ...vicini]
@@ -158,23 +159,27 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
   }
 
   const scelte: [Stato, ReactNode, boolean][] = [
-    ['prenotato', `✅ ${t('Già prenotato')}`, true],
-    [
-      'app',
-      <span key="app" className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
-        {t('Prenota su')}
-        <LogoC size={16} />
-      </span>,
-      puoPrenotare,
-    ],
-    ['dopo', `⏳ ${t('Prenota dopo')}`, true],
+    ['prenotato', `✅ ${t('Prenotato')}`, true],
+    ...(centroOk
+      ? ([
+          [
+            'app',
+            <span key="app" className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
+              {t('Prenota su')}
+              <LogoC size={16} />
+            </span>,
+            puoPrenotare,
+          ],
+        ] as [Stato, ReactNode, boolean][])
+      : []),
+    ['dopo', `⏳ ${t('Da prenotare')}`, true],
   ]
 
   return (
     <div ref={box} className="space-y-3 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-700">
       <p className="font-semibold">🏟️ {t('Il campo')}</p>
       <input type="hidden" name="campoStato" value={prenota ? 'app' : statoOra === 'app' ? 'dopo' : statoOra} />
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className={`grid gap-1.5 ${scelte.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {scelte.map(([s, label, ok]) => (
           <button
             key={s}
@@ -182,7 +187,12 @@ export function PrenotaCentro({ citta }: { citta?: { lat: number; lon: number } 
             disabled={!ok}
             onClick={() => setStato(s)}
             className={`rounded-xl border px-2 py-2 text-xs font-bold leading-tight disabled:opacity-40 ${
-              (s === 'app' ? prenota : statoOra === s && !(s === 'prenotato' && prenota)) ? 'border-orange-500 bg-orange-50 text-orange-900 dark:bg-orange-950/40 dark:text-orange-100' : 'border-zinc-300 dark:border-zinc-700'
+              // centro convenzionato: "Prenota su The Cap" arancione pieno
+              s === 'app'
+                ? `border-orange-500 bg-orange-500 text-white ${prenota ? 'ring-2 ring-orange-300 ring-offset-1 dark:ring-offset-zinc-900' : 'opacity-80'}`
+                : statoOra === s && !prenota
+                  ? 'border-orange-500 bg-orange-50 text-orange-900 dark:bg-orange-950/40 dark:text-orange-100'
+                  : 'border-zinc-300 dark:border-zinc-700'
             }`}
           >
             {label}

@@ -22,6 +22,7 @@ export function CampoPartita({
   citta,
   prenotato,
   termine,
+  giaPrenotato = false,
 }: {
   matchId: string
   giorno: string
@@ -34,6 +35,8 @@ export function CampoPartita({
   prenotato?: { centroId?: string; campo?: string; stato: string } | null
   /** Fino a quando il campo prenotato si annulla o cambia gratis dall'app (regola del centro). */
   termine?: string | null
+  /** Il campo segnato come già prenotato fuori dall'app (per telefono o di persona). */
+  giaPrenotato?: boolean
 }) {
   const t = useT()
   const [aperto, setAperto] = useState(false)
@@ -44,6 +47,18 @@ export function CampoPartita({
   // i centri vicini: al campo della partita, altrimenti a dove sono io (se consentito), altrimenti alla città
   const posizione = usePosizione()
   const qui = posizione.punto
+  // il campo della partita è un centro convenzionato (prenotabile su The Cap)? Solo allora "Prenota il campo"
+  const [convenzionato, setConvenzionato] = useState<{ placeId: string; si: boolean } | null>(null)
+  useEffect(() => {
+    if (!posto?.placeId) return
+    const ctrl = new AbortController()
+    fetch(`/api/centri?${new URLSearchParams({ posto: posto.placeId })}`, { signal: ctrl.signal })
+      .then((r) => r.json() as Promise<{ centro: CentroBase | null }>)
+      .then((d) => setConvenzionato({ placeId: posto.placeId, si: !!d.centro }))
+      .catch(() => {})
+    return () => ctrl.abort()
+  }, [posto?.placeId])
+  const suTheCap = !!posto?.placeId && convenzionato?.placeId === posto.placeId && convenzionato.si
 
   useEffect(() => {
     if (!aperto) return
@@ -79,15 +94,20 @@ export function CampoPartita({
 
   const haCampo = prenotato && ['confermata', 'richiesta'].includes(prenotato.stato)
   const consiglio = centro ? tipoAdatto(centro.gruppi, giocatori) : null
+  // campo già prenotato fuori dall'app: niente da fare qui
+  if (!haCampo && giaPrenotato) return null
 
   return (
     <div className="space-y-2 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-800">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold">🏟️ {t('Il campo')}</p>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => setAperto((x) => !x)} className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">
-            {haCampo ? t('Cambia campo') : t('Prenota il campo')}
-          </button>
+          {/* prenotare dall'app: solo nei centri convenzionati (o per cambiare il campo già prenotato qui) */}
+          {(haCampo || suTheCap) && (
+            <button type="button" onClick={() => setAperto((x) => !x)} className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">
+              {haCampo ? t('Cambia campo') : t('Prenota il campo')}
+            </button>
+          )}
           {haCampo && (
             <button
               type="button"
@@ -106,7 +126,7 @@ export function CampoPartita({
           )}
           {!haCampo && (
             <button type="button" disabled={inCorso} onClick={() => avvia(() => segnaCampoPartita(matchId, 'prenotato'))} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold dark:border-zinc-700">
-              ✅ {t('Già prenotato')}
+              ✅ {t('Prenotato')}
             </button>
           )}
         </div>
