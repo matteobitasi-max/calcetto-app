@@ -1,5 +1,5 @@
 {
-  "originHash" : "4d0013a87943ad14de8ee6531976b49afd1d7897ac76007749cf70d564bbb346",
+  "originHash" : "9e76b25b9c1480858c3e2715b6fa9a1e09ae4ea1586da5655046d46b4a1e8a7d",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -98,6 +98,15 @@
       "state" : {
         "revision" : "040d087ac2267d2ddd4cca36c757d1c6a05fdbfe",
         "version" : "101.0.0"
+      }
+    },
+    {
+      "identity" : "ion-ios-geolocation",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ionic-team/ion-ios-geolocation.git",
+      "state" : {
+        "revision" : "37e808a624268af58bbd5a804c92fee487449de8",
+        "version" : "3.0.0"
       }
     },
     {
