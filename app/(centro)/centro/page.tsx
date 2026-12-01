@@ -78,7 +78,8 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
   const posizione = (iso: string) => minuti(isoToRomeLocal(iso).slice(11)) - apre
 
   return (
-    <div className="space-y-4">
+    // (in colonna con "order": nella vista Mese i numeri vanno sotto il calendario)
+    <div className="flex flex-col gap-4">
       {/* la vista (giorno, settimana, mese) e il periodo: indietro, avanti, oggi, una data a scelta */}
       <div className="flex flex-wrap items-center gap-2">
         <nav className={`${vista === 'giorno' ? 'hidden lg:flex' : 'flex'} w-full rounded-xl border border-stone-300 bg-white p-0.5 text-sm font-semibold dark:border-zinc-700 dark:bg-zinc-900 sm:w-auto`}>
@@ -186,8 +187,8 @@ async function Planning({ searchParams }: { searchParams: Promise<Record<string,
         </section>
       )}
 
-      {/* i numeri del giorno */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {/* i numeri del giorno; nella vista Mese sotto il calendario, così il mese sta subito sopra la sua griglia */}
+      <div className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${vista === 'mese' ? 'order-last' : ''}`}>
         {[
           ['Prenotazioni', String(confermate.length)],
           ['Campi occupati', `${disponibili ? Math.round((ore / disponibili) * 100) : 0}%`],
