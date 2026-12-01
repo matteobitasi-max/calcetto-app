@@ -1883,6 +1883,8 @@ export async function sollecitaPagamenti(matchId: string): Promise<AvvisoState> 
 // I km si aggiungono a partita finita, solo da chi era in lista.
 async function partitaPerKm(matchId: string) {
   const me = soloGiocatore(await requireForDoc(matchId))
+  // il genitore che risponde per il figlio: i km del suo telefono non sono quelli del figlio
+  if (me.perConto) throw new Error('I km si prendono dal telefono di chi gioca')
   const match = await getMatch(matchId)
   if (!match) throw new Error('Partita non trovata')
   if (!inLista(match, me._id)) throw new Error('Non eri in lista per questa partita')
@@ -1928,7 +1930,7 @@ export async function salvaKm(matchId: string, km: number, fonte: 'salute'): Pro
 // da meno di 24 ore con i km presi da Salute: l'iPhone scrive in Salute con qualche minuto di ritardo,
 // quindi si rileggono finché si aggiornano. L'app li completa da sola (components/km-automatici.tsx).
 export async function partiteSenzaKm(): Promise<{ matchId: string; inizio: number; fine: number; km?: number }[]> {
-  const mie = (await getMemberships()).map((m) => m._id)
+  const mie = (await getMemberships()).filter((m) => !m.perConto).map((m) => m._id)
   if (mie.length === 0) return []
   const ora = Date.now()
   const partite = await sanity.fetch<{ _id: string; data: string; durataMinuti?: number; io: string; d?: { _key: string; km?: number; fonte?: string }[] }[]>(

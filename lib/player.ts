@@ -16,7 +16,9 @@ export const COOKIE_LEGA = 'lega'
 // La mia scheda giocatore in una lega, con i dati della lega.
 // `ospite`: il titolare dell'app in una lega di cui non fa parte (super admin): ha i poteri
 // dell'organizzatore ma non è un giocatore (niente scheda, convocazioni, pagamenti).
-export type Membro = Player & { lega: Lega; ospite?: boolean }
+// `perConto`: la scheda di un figlio (tesserato di un centro) nel suo gruppo, gestita da me che sono il genitore:
+// rispondo alle convocazioni per lui e ricevo le sue notifiche (non è una scheda mia: niente km da Salute).
+export type Membro = Player & { lega: Lega; ospite?: boolean; perConto?: boolean }
 
 const legaFields = `_id, nome, stagioni, club, clubScadeIl, tipo, "centro": centro._ref, autoconvocazione, pagelle, formato, modulo, logo, codiceInvito, satispayLink, satispayQr, citta, playlistInterviste,
   "fotoSorprese": coalesce(fotoSorprese, []) + select(defined(fotoSorpresa) => [fotoSorpresa{..., "_key": "vecchia"}], [])`
@@ -69,8 +71,9 @@ export const getMemberships = cache(async (): Promise<Membro[]> => {
 
   if (utente.emails.length || utente.telefoni.length) {
     // Schede create da un organizzatore con la mia email o il mio numero di telefono.
+    // (non le schede dei figli: hanno i contatti del genitore, ma non sono sue)
     const daCollegare = await sanity.fetch<string[]>(
-      `*[_type == "player" && attivo != false && !defined(clerkUserId) && (lower(email) in $emails || telefono in $telefoni)]._id`,
+      `*[_type == "player" && attivo != false && !defined(clerkUserId) && !defined(tutore) && (lower(email) in $emails || telefono in $telefoni)]._id`,
       { emails: utente.emails, telefoni: utente.telefoni },
     )
     if (daCollegare.length) {
@@ -80,13 +83,20 @@ export const getMemberships = cache(async (): Promise<Membro[]> => {
     }
   }
 
-  const list = await sanity.fetch<Membro[]>(
-    `*[_type == "player" && clerkUserId == $id && attivo != false && defined(lega->_id)] | order(lega->nome asc){${membroFields}}`,
-    { id: utente.id },
-  )
-  // Una sola scheda per lega, anche se per errore ce ne fossero due.
+  const [list, figli] = await Promise.all([
+    sanity.fetch<Membro[]>(
+      `*[_type == "player" && clerkUserId == $id && attivo != false && defined(lega->_id)] | order(lega->nome asc){${membroFields}}`,
+      { id: utente.id },
+    ),
+    // i figli che ho iscritto a un centro, nei loro gruppi (dopo le mie leghe)
+    sanity.fetch<Membro[]>(
+      `*[_type == "player" && tutore == $id && !defined(clerkUserId) && attivo != false && defined(lega->_id)] | order(lega->nome asc){${membroFields}}`,
+      { id: utente.id },
+    ),
+  ])
+  // Una sola scheda per lega, anche se per errore ce ne fossero due (la mia prima di quella di un figlio).
   const viste = new Set<string>()
-  return list.filter((m) => !viste.has(m.lega._id) && viste.add(m.lega._id))
+  return [...list, ...figli.map((m) => ({ ...m, perConto: true }))].filter((m) => !viste.has(m.lega._id) && viste.add(m.lega._id))
 })
 
 // Super admin: il titolare dell'app entra in una lega di cui non fa parte come "ospite".

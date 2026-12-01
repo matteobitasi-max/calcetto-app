@@ -107,7 +107,8 @@ const nellaLega = (messaggio: Messaggio, legaId: string): Messaggio => {
 export async function inviaATutti(legaId: string, payload: Messaggio, categoria?: CategoriaNotifica) {
   const subs = await sanity.fetch<Iscrizione[]>(
     `*[_type == "pushSubscription"
-      && coalesce(clerkUserId, giocatore->clerkUserId) in *[_type == "player" && lega._ref == $legaId && attivo != false${vuole(categoria)}].clerkUserId
+      && coalesce(clerkUserId, giocatore->clerkUserId) in (*[_type == "player" && lega._ref == $legaId && attivo != false${vuole(categoria)}].clerkUserId
+        + *[_type == "player" && lega._ref == $legaId && attivo != false && defined(tutore) && !defined(clerkUserId)${vuole(categoria)}].tutore)
     ]${subFields}`,
     { legaId },
   )
@@ -120,7 +121,8 @@ export async function inviaAGiocatori(playerIds: string[], payload: Messaggio, c
   const [subs, schede] = await Promise.all([
     sanity.fetch<Iscrizione[]>(
       `*[_type == "pushSubscription"
-        && coalesce(clerkUserId, giocatore->clerkUserId) in *[_type == "player" && _id in $ids${vuole(categoria)}].clerkUserId
+        && coalesce(clerkUserId, giocatore->clerkUserId) in (*[_type == "player" && _id in $ids${vuole(categoria)}].clerkUserId
+        + *[_type == "player" && _id in $ids && defined(tutore) && !defined(clerkUserId)${vuole(categoria)}].tutore)
       ]${subFields}`,
       { ids: playerIds },
     ),

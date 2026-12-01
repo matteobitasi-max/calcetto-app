@@ -100,7 +100,8 @@ async function LegaEUtente() {
   }
   const voce = (m: (typeof leghe)[number]) => ({
     id: m.lega._id,
-    nome: m.lega.nome,
+    // il gruppo di un figlio: con il suo nome (rispondo per lui)
+    nome: m.perConto ? `${m.lega.nome} · ${m.nome}` : m.lega.nome,
     logo: avatarUrl(m.lega.logo, 64),
     organizzatore: !!m.isAdmin && !m.ospite,
     club: !!m.lega.club && m.lega.tipo === 'squadra',

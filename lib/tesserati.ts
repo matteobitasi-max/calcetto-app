@@ -157,7 +157,11 @@ export async function mettiInGruppo(t: Tesserato, legaId: string) {
     { lega: legaId, t: t.id, id: idScheda(legaId, t.id), account: t.account },
   )
   if (esistente) {
-    await sanity.patch(esistente).set({ attivo: true, tesserato: t.id, ...(t.tutore && { tutore: t.tutore }) }).unset(['rimossoIl']).commit()
+    await sanity
+      .patch(esistente)
+      .set({ attivo: true, tesserato: t.id, ...(t.tutore && !t.account && { tutore: t.tutore }) })
+      .unset(['rimossoIl'])
+      .commit()
     return esistente
   }
   const doc = await sanity.createIfNotExists({
@@ -167,10 +171,10 @@ export async function mettiInGruppo(t: Tesserato, legaId: string) {
     nome: t.nome,
     cognome: t.cognome,
     ...(t.dataNascita && { dataNascita: t.dataNascita }),
-    ...(t.email && { email: t.email }),
-    ...(t.telefono && { telefono: t.telefono }),
+    // un figlio senza account suo: niente email e telefono (sono del genitore, e collegherebbero la scheda a lui)
+    ...(!t.tutore || t.account ? { ...(t.email && { email: t.email }), ...(t.telefono && { telefono: t.telefono }) } : {}),
     ...(t.account && { clerkUserId: t.account }),
-    ...(t.tutore && { tutore: t.tutore }),
+    ...(t.tutore && !t.account && { tutore: t.tutore }),
     tesserato: t.id,
     isAdmin: false,
     attivo: true,
