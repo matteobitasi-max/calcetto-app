@@ -32,7 +32,7 @@ export function PillNuovaPartita() {
         aria-haspopup="dialog"
         aria-hidden={!visibile}
         tabIndex={visibile ? 0 : -1}
-        className={`fixed right-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-green-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-green-900/20 transition-all duration-300 hover:bg-green-700 bottom-[max(1.25rem,calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom))_+_0.75rem))] ${
+        className={`fixed right-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-900/25 transition-all duration-300 hover:bg-orange-600 bottom-[max(1.25rem,calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom))_+_0.75rem))] ${
           visibile ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-24 opacity-0'
         }`}
       >

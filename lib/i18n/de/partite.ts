@@ -538,4 +538,6 @@ export const partite: Record<string, string> = {
   "Prenoti dall’app": "In der App buchen",
   "Altri campi vicino a me (Google Maps)": "Andere Plätze in meiner Nähe (Google Maps)",
   "Altri campi vicino a te": "Andere Plätze in deiner Nähe",
+  "Ripeti": "Wiederholen",
+  "Quota a testa (€, facoltativa)": "Beitrag pro Person (€, optional)",
 }

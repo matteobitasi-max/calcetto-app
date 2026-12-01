@@ -87,7 +87,7 @@ const Riquadro = ({ children, className = '' }: { children: ReactNode; className
 function SceltaNuova({ t, tocca }: { t: T; tocca?: 'partita' | 'torneo' }) {
   return (
     <div className="space-y-2">
-      <div className="mx-auto w-fit rounded-full bg-green-600 px-3 py-1 font-semibold text-white">+ {t('Nuova partita')}</div>
+      <div className="mx-auto w-fit rounded-full bg-orange-500 px-3 py-1 font-semibold text-white">+ {t('Nuova partita')}</div>
       <Riquadro className="space-y-1.5 shadow-lg">
         <p className="font-semibold">{t('Cosa vuoi organizzare?')}</p>
         <Tocco attivo={tocca === 'partita'}>
@@ -231,7 +231,7 @@ function ScenePartita({ t, tempo: { passo, ms } }: Demo) {
       {passo === 0 && (
         <div className="space-y-2 pt-3">
           <Tocco attivo={ms > 700} className="mx-auto w-fit">
-            <div className="rounded-full bg-green-600 px-3 py-1 font-semibold text-white">+ {t('Nuova partita')}</div>
+            <div className="rounded-full bg-orange-500 px-3 py-1 font-semibold text-white">+ {t('Nuova partita')}</div>
           </Tocco>
           <Riquadro className="text-center text-zinc-500">{t('Nessuna partita in programma.')}</Riquadro>
         </div>
@@ -716,14 +716,18 @@ export function Tutorial({ dopo }: { dopo: string }) {
   const t = useT()
   const router = useRouter()
   const [indice, setIndice] = useState(0)
+  // scelta la parte (amici o allenatore) si vedono solo le sue schede; scorrendo senza scegliere, tutte e due
+  const [parte, setParte] = useState<'amici' | 'club' | null>(null)
   const tocco = useRef<number | null>(null)
-  const scena = SCENE[indice]
-  const ultima = indice === SCENE.length - 1
+  const scene = parte ? SCENE.filter((x) => !x.parte || x.parte === parte) : SCENE
+  const scena = scene[indice]
+  const ultima = indice === scene.length - 1
   const fine = () => router.replace(dopo)
-  const vaiA = (i: number) => setIndice(Math.max(0, Math.min(SCENE.length - 1, i)))
-
-  const primaAmici = SCENE.findIndex((x) => x.parte === 'amici')
-  const primaClub = SCENE.findIndex((x) => x.parte === 'club')
+  const vaiA = (i: number) => setIndice(Math.max(0, Math.min(scene.length - 1, i)))
+  const scegli = (p: 'amici' | 'club') => {
+    setParte(p)
+    setIndice(1)
+  }
   return (
     <div
       // la parte allenatore è in blu, come l'app nelle leghe Club PRO
@@ -752,7 +756,7 @@ export function Tutorial({ dopo }: { dopo: string }) {
       </div>
 
       {scena.demo ? (
-        <ScenaAnimata key={indice} scena={scena} t={t} />
+        <ScenaAnimata key={scena.titolo} scena={scena} t={t} />
       ) : (
         <div className="space-y-4 py-4 text-center">
           <p className="text-6xl" aria-hidden>
@@ -761,14 +765,14 @@ export function Tutorial({ dopo }: { dopo: string }) {
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{t(scena.passi[0])}</p>
           {/* scelta della parte: amici o allenatore */}
           <div className="grid gap-2 text-left">
-            <button type="button" onClick={() => vaiA(primaAmici)} className="flex items-center gap-3 rounded-xl border-2 border-zinc-200 bg-white p-3 hover:border-green-600 dark:border-zinc-700 dark:bg-zinc-900">
+            <button type="button" onClick={() => scegli('amici')} className="flex items-center gap-3 rounded-xl border-2 border-zinc-200 bg-white p-3 hover:border-green-600 dark:border-zinc-700 dark:bg-zinc-900">
               <span className="text-2xl">👥</span>
               <span>
                 <span className="block font-semibold">{t('Gioco con gli amici')}</span>
                 <span className="block text-xs text-zinc-500">{t('Lega, voti, partite, tornei')}</span>
               </span>
             </button>
-            <button type="button" onClick={() => vaiA(primaClub)} className="flex items-center gap-3 rounded-xl border-2 border-zinc-200 bg-white p-3 hover:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-900">
+            <button type="button" onClick={() => scegli('club')} className="flex items-center gap-3 rounded-xl border-2 border-zinc-200 bg-white p-3 hover:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-900">
               <span className="text-2xl">🧢</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 font-semibold">
@@ -783,12 +787,12 @@ export function Tutorial({ dopo }: { dopo: string }) {
 
       {/* pallini divisi per parte: benvenuto · amici · allenatore */}
       <div className="flex items-center justify-center gap-2">
-        {SCENE.map((x, i) => (
-          <span key={i} className={`flex items-center gap-2 ${i > 0 && x.parte !== SCENE[i - 1].parte ? 'ml-2' : ''}`}>
+        {scene.map((x, i) => (
+          <span key={i} className={`flex items-center gap-2 ${i > 0 && x.parte !== scene[i - 1].parte ? 'ml-2' : ''}`}>
             <button
               type="button"
               onClick={() => vaiA(i)}
-              aria-label={`${i + 1}/${SCENE.length}`}
+              aria-label={`${i + 1}/${scene.length}`}
               className={`h-2 rounded-full transition-all ${i === indice ? 'w-6 bg-green-600' : x.parte === 'club' ? 'w-2 bg-zinc-500' : 'w-2 bg-zinc-300 dark:bg-zinc-700'}`}
             />
           </span>

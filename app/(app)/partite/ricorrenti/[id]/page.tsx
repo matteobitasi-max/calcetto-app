@@ -72,7 +72,7 @@ async function Form({ params }: { params: Promise<{ id: string }> }) {
           <Field label={t('Durata (minuti)')}>
             <input name="durataMinuti" type="number" min={10} max={300} step={5} required defaultValue={serie.durataMinuti ?? 60} className={inputClass} />
           </Field>
-          <Field label={t('Quota a testa (€)')}>
+          <Field label={t('Quota a testa (€, facoltativa)')}>
             <input name="quota" type="number" min={0} step="0.5" defaultValue={serie.quota} className={inputClass} />
           </Field>
         </div>

@@ -314,7 +314,7 @@ export function CampoInput({
               <div className="flex items-center gap-2 px-3 pb-1 pt-2">
                 <LogoC size={16} />
                 <p className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-green-800 dark:text-green-300">{t('Centri convenzionati')}</p>
-                {!qConv && posizione.stato !== 'ok' && posizione.stato !== 'negata' && (
+                {!qConv && posizione.stato !== 'ok' && (
                   <button
                     type="button"
                     onClick={() => posizione.chiedi()}

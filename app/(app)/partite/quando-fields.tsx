@@ -91,7 +91,7 @@ export function QuandoData() {
         <div className="space-y-3">
           <label className="flex items-center gap-2 font-medium">
             <input type="checkbox" name="ripeti" checked={ripeti} onChange={(e) => setRipeti(e.target.checked)} className="h-4 w-4 accent-green-600" />
-            🔁 {t('Ripeti partita e convocazioni')}
+            {t('Ripeti')}
           </label>
           {ripeti && (
             <div className="space-y-3 rounded-lg border border-green-200 p-3 dark:border-green-900">
@@ -132,7 +132,6 @@ export function QuandoFinestra() {
   const opzioni = (minuti.includes(durata) ? minuti : [...minuti, durata]).map((m) => [m, etichettaDurata(m, t)] as const)
   return (
     <div className="space-y-1.5">
-      <span className="text-sm font-medium">{t('Convocazioni')}</span>
       <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-2">
         <div className="space-y-0.5">
           <span className="text-xs text-zinc-500">{t('Si aprono')}</span>

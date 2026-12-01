@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { Geolocation } from '@capacitor/geolocation'
 
 // La posizione del telefono, per trovare i centri più vicini (a prescindere dalla città della lega).
 // Si chiede toccando "Usa la mia posizione" o aprendo la scelta del campo (`chiediSeServe`); dopo il primo sì
@@ -34,8 +36,23 @@ const negataDaPoco = () => {
   return !!f?.startsWith('no:') && Date.now() - Number(f.slice(3)) < PAUSA_DOPO_NO
 }
 
-// Il permesso già deciso dal browser, dove si può sapere senza chiedere (Safari 16+, Chrome, app Android).
+// Nell'app (dalle versioni con il plugin Geolocation) la posizione si chiede al telefono: finestra di permesso
+// nativa, una volta sola, senza il secondo avviso del sito su iPhone. Nelle versioni vecchie dell'app e nel
+// browser si usa la posizione del browser.
+const nativa = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Geolocation')
+
+// Il permesso già deciso, dove si può sapere senza chiedere (app, Safari 16+, Chrome).
 async function permesso(): Promise<PermissionState | null> {
+  if (nativa()) {
+    try {
+      const p = (await Geolocation.checkPermissions()).location
+      return p === 'granted' ? 'granted' : p === 'denied' ? 'denied' : 'prompt'
+    } catch {
+      return null
+    }
+  }
+  // nelle versioni vecchie dell'app il browser interno può rispondere "negata" senza aver mai chiesto: non ci si fida
+  if (Capacitor.isNativePlatform()) return null
   try {
     return (await navigator.permissions?.query({ name: 'geolocation' as PermissionName }))?.state ?? null
   } catch {
@@ -43,11 +60,33 @@ async function permesso(): Promise<PermissionState | null> {
   }
 }
 
+const arrotonda = (lat: number, lon: number): Punto => ({ lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 })
+
+async function trovaNativa(): Promise<Punto> {
+  let stato = (await Geolocation.checkPermissions()).location
+  if (stato !== 'granted') stato = (await Geolocation.requestPermissions({ permissions: ['coarseLocation'] })).location
+  // Android: basta la posizione approssimativa (coarseLocation)
+  if (stato !== 'granted' && (await Geolocation.checkPermissions()).coarseLocation !== 'granted') throw Object.assign(new Error('negata'), { code: 1 })
+  const p = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 15_000, maximumAge: 10 * 60_000 })
+  return arrotonda(p.coords.latitude, p.coords.longitude)
+}
+
 function trova(): Promise<Punto> {
+  if (nativa()) {
+    inCorso ??= trovaNativa()
+      .catch((e) => {
+        // permesso negato (anche dalle impostazioni) → code 1, il resto è "non disponibile"
+        throw Object.assign(new Error(String(e?.message ?? e)), { code: /denied|negata|permission/i.test(String(e?.message ?? e)) ? 1 : 2 })
+      })
+      .finally(() => {
+        inCorso = null
+      })
+    return inCorso
+  }
   inCorso ??= new Promise<Punto>((ok, ko) => {
     if (!('geolocation' in navigator)) return ko(Object.assign(new Error('non disponibile'), { code: 2 }))
     navigator.geolocation.getCurrentPosition(
-      (p) => ok({ lat: Math.round(p.coords.latitude * 1000) / 1000, lon: Math.round(p.coords.longitude * 1000) / 1000 }),
+      (p) => ok(arrotonda(p.coords.latitude, p.coords.longitude)),
       (e) => ko(e),
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 10 * 60_000 },
     )

@@ -118,7 +118,7 @@ export function ImportaCalendario({ legaId }: { legaId: string }) {
                 <input name="chiusuraOre" type="number" min={0} max={48} defaultValue={2} className={inputClass} />
               </label>
               <label className="space-y-1">
-                <span className="font-medium">{t('Quota a testa (€)')}</span>
+                <span className="font-medium">{t('Quota a testa (€, facoltativa)')}</span>
                 <input name="quota" type="number" min={0} step="0.5" className={inputClass} />
               </label>
               <label className="space-y-1">
