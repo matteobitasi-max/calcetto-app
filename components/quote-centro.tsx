@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react'
-import { nuovaQuota, nuovaRichiesta, segnaPagato, sollecitaMancanti } from '@/app/pagamenti-tesserati-actions'
+import { mandaSollecito, nuovaQuota, nuovaRichiesta, preparaSollecito, segnaPagato, sollecitaMancanti, type Sollecito } from '@/app/pagamenti-tesserati-actions'
 
 // Gestionale › Quote, la parte interattiva: nuove quote e richieste, l'elenco di chi deve pagare (filtri,
 // segna pagato a mano, sollecita chi manca).
@@ -123,6 +123,105 @@ type Riga = {
   scaduto: boolean
   pagatoIl: string | null
   solleciti: number
+  sollecitatoIl: string | null
+}
+
+// Numero per WhatsApp: solo cifre, con il prefisso (+39 se manca, per i cellulari italiani).
+const numeroWa = (tel: string) => {
+  let n = tel.replace(/[^\d+]/g, '')
+  if (n.startsWith('00')) n = `+${n.slice(2)}`
+  if (!n.startsWith('+')) n = /^3\d{8,9}$/.test(n) ? `+39${n}` : `+${n}`
+  return n.replace(/\D/g, '')
+}
+
+// La finestra del sollecito a una persona: WhatsApp (testo pronto), email (indirizzo e testo pronti) o notifica nell'app.
+function FinestraSollecito({ addebito, chiudi }: { addebito: Riga; chiudi: () => void }) {
+  const finestra = useRef<HTMLDialogElement>(null)
+  const [dati, setDati] = useState<Sollecito | null>(null)
+  const [testo, setTesto] = useState('')
+  const [errore, setErrore] = useState<string | null>(null)
+  const [fatto, setFatto] = useState<string | null>(null)
+  const [inCorso, avvia] = useTransition()
+  useEffect(() => {
+    finestra.current?.showModal()
+    preparaSollecito(addebito.id)
+      .then((d) => {
+        setDati(d)
+        setTesto(d.testo)
+      })
+      .catch(() => setErrore('Non riesco a preparare il sollecito: riprova.'))
+  }, [addebito.id])
+  const segna = (canale: 'app' | 'whatsapp' | 'email') => avvia(async () => setFatto(await mandaSollecito(addebito.id, canale)))
+  const canale = 'flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition'
+  const attivo = 'border-stone-200 hover:border-orange-400 hover:bg-orange-50 dark:border-zinc-700 dark:hover:bg-orange-950/30'
+  const spento = 'cursor-not-allowed border-stone-100 text-stone-400 dark:border-zinc-800 dark:text-zinc-600'
+  return (
+    <dialog
+      ref={finestra}
+      onClose={chiudi}
+      onClick={(e) => e.target === finestra.current && finestra.current?.close()}
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-stone-900 backdrop:bg-black/50 dark:bg-zinc-900 dark:text-zinc-100"
+    >
+      <div className="space-y-3 p-5">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold">Sollecito a {addebito.nome}</h2>
+            <p className="text-sm text-stone-500">
+              {addebito.descrizione} · {euro(addebito.importo)}
+            </p>
+          </div>
+          <button type="button" onClick={() => finestra.current?.close()} aria-label="Chiudi" className="rounded-lg px-2 text-xl text-stone-400 hover:bg-stone-100 dark:hover:bg-zinc-800">
+            ×
+          </button>
+        </div>
+        {errore && <p className="text-sm font-semibold text-red-600">{errore}</p>}
+        {!dati && !errore && <p className="text-sm text-stone-500">Preparo il messaggio…</p>}
+        {dati && (
+          <>
+            <label className="block space-y-1 text-xs font-semibold text-stone-500">
+              Messaggio
+              <textarea value={testo} onChange={(e) => setTesto(e.target.value)} rows={4} className={`${input} font-normal text-stone-900 dark:text-zinc-100`} />
+            </label>
+            <div className="space-y-2">
+              {dati.telefono ? (
+                <a href={`https://wa.me/${numeroWa(dati.telefono)}?text=${encodeURIComponent(testo)}`} target="_blank" rel="noopener" onClick={() => segna('whatsapp')} className={`${canale} ${attivo}`}>
+                  <span className="text-xl">💬</span>
+                  <span className="min-w-0 flex-1">
+                    WhatsApp<span className="block truncate text-xs font-normal text-stone-500">{dati.telefono}</span>
+                  </span>
+                </a>
+              ) : (
+                <span className={`${canale} ${spento}`}>
+                  <span className="text-xl grayscale">💬</span> WhatsApp<span className="ml-auto text-xs font-normal">nessun telefono</span>
+                </span>
+              )}
+              {dati.email ? (
+                <a href={`mailto:${dati.email}?subject=${encodeURIComponent(dati.oggetto)}&body=${encodeURIComponent(testo)}`} onClick={() => segna('email')} className={`${canale} ${attivo}`}>
+                  <span className="text-xl">✉️</span>
+                  <span className="min-w-0 flex-1">
+                    Email<span className="block truncate text-xs font-normal text-stone-500">{dati.email}</span>
+                  </span>
+                </a>
+              ) : (
+                <span className={`${canale} ${spento}`}>
+                  <span className="text-xl grayscale">✉️</span> Email<span className="ml-auto text-xs font-normal">nessuna email</span>
+                </span>
+              )}
+              <button type="button" disabled={!dati.app || inCorso} onClick={() => segna('app')} className={`${canale} ${dati.app ? attivo : spento}`}>
+                <span className={`text-xl ${dati.app ? '' : 'grayscale'}`}>🔔</span>
+                <span className="min-w-0 flex-1">
+                  Notifica nell’app
+                  <span className="block text-xs font-normal text-stone-500">{dati.app ? 'In bacheca e come notifica alla famiglia' : 'La famiglia non ha ancora l’app collegata'}</span>
+                </span>
+              </button>
+            </div>
+            {fatto && <p className="text-sm font-semibold text-green-700 dark:text-green-400">✅ {fatto}</p>}
+            <p className="text-xs text-stone-500">L’importo da pagare non cambia: il sollecito è solo un promemoria.</p>
+          </>
+        )}
+      </div>
+    </dialog>
+  )
 }
 
 export function ElencoAddebiti({ addebiti, gruppi }: { addebiti: Riga[]; gruppi: { id: string; nome: string }[] }) {
@@ -131,6 +230,7 @@ export function ElencoAddebiti({ addebiti, gruppi }: { addebiti: Riga[]; gruppi:
   const [cerca, setCerca] = useState('')
   const [esito, setEsito] = useState<string | null>(null)
   const [inCorso, avvia] = useTransition()
+  const [sollecito, setSollecito] = useState<Riga | null>(null)
   const nomeGruppo = gruppi.find((g) => g.id === gruppo)?.nome
   const lista = useMemo(
     () =>
@@ -210,9 +310,18 @@ export function ElencoAddebiti({ addebiti, gruppi }: { addebiti: Riga[]; gruppi:
                       : a.scaduto
                         ? `scaduto il ${data(a.scadenza)}`
                         : `entro il ${data(a.scadenza)}`}
-                  {a.solleciti > 0 && a.stato !== 'pagato' && ` · 📣${a.solleciti}`}
+                  {a.sollecitatoIl && a.stato !== 'pagato' && ` · sollecitato il ${new Date(a.sollecitatoIl).toLocaleDateString('it-IT', { day: 'numeric', month: 'numeric' })}`}
                 </span>
               </span>
+              {a.stato === 'da_pagare' && (
+                <button
+                  type="button"
+                  onClick={() => setSollecito(a)}
+                  className="rounded-lg border border-orange-500 px-2 py-1 text-xs font-semibold text-orange-700 hover:bg-orange-50 dark:text-orange-400 dark:hover:bg-orange-950/30"
+                >
+                  📣 Sollecita
+                </button>
+              )}
               {a.stato !== 'pagato' && (
                 <select
                   aria-label="Segna pagato"
@@ -234,6 +343,7 @@ export function ElencoAddebiti({ addebiti, gruppi }: { addebiti: Riga[]; gruppi:
           ))}
         </ul>
       )}
+      {sollecito && <FinestraSollecito addebito={sollecito} chiudi={() => setSollecito(null)} />}
     </section>
   )
 }

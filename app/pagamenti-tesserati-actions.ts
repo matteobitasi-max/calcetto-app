@@ -1,6 +1,8 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { clerkClient } from '@clerk/nextjs/server'
+import { sql } from '@/lib/db/supabase'
 import { redirect } from 'next/navigation'
 import { sanity } from '@/lib/sanity'
 import { getUtente, requireAdmin } from '@/lib/player'
@@ -12,6 +14,7 @@ import {
   addebitiDelCentro,
   addebitiDi,
   addebito as leggiAddebito,
+  euro,
   avviaPagamento,
   creaQuota,
   creaRichiesta,
@@ -151,6 +154,48 @@ export async function sollecitaMancanti(gruppo: string | null): Promise<string> 
   const n = await sollecita(lista, utente!.id, gruppo)
   aggiorna()
   return n ? `Sollecito mandato a ${n} ${n === 1 ? 'famiglia' : 'famiglie'}.` : 'Nessuno da sollecitare: tutti in regola.'
+}
+
+// ---------- Sollecito a una persona: WhatsApp, email o notifica nell'app ----------
+
+export type Sollecito = { nome: string; email: string | null; telefono: string | null; app: boolean; oggetto: string; testo: string }
+
+// I contatti della famiglia (quelli del tesserato, altrimenti quelli dell'account del genitore o suo) e il testo pronto.
+export async function preparaSollecito(addebitoId: string): Promise<Sollecito> {
+  const centro = await requireCentro()
+  const a = await leggiAddebito(addebitoId)
+  if (!a || a.centro !== centro._id) throw new Error('Addebito non trovato')
+  const t = await tesserato(a.tesserato)
+  if (!t) throw new Error('Tesserato non trovato')
+  const famiglia = t.tutore ?? t.account
+  let email = t.email
+  let telefono = t.telefono
+  if (famiglia && (!email || !telefono)) {
+    const u = await (await clerkClient()).users.getUser(famiglia).catch(() => null)
+    email ||= u?.primaryEmailAddress?.emailAddress ?? u?.emailAddresses[0]?.emailAddress ?? null
+    telefono ||= u?.primaryPhoneNumber?.phoneNumber ?? u?.phoneNumbers[0]?.phoneNumber ?? null
+  }
+  const giorno = a.scadenza.split('-').reverse().join('/')
+  const nome = `${t.nome} ${t.cognome}`
+  const testo = `Ciao, ti ricordiamo che «${a.descrizione}» di ${nome} (${euro(a.importo)}) ${a.scaduto ? `è scaduta il ${giorno}` : `scade il ${giorno}`}. Puoi pagare dall’app The Cap o in segreteria. Grazie! ${centro.nome}`
+  return { nome, email, telefono, app: !!famiglia, oggetto: `Promemoria pagamento: ${a.descrizione} · ${nome}`, testo }
+}
+
+// Manda il sollecito: "app" = bacheca + notifica alla famiglia; "whatsapp" ed "email" partono dal telefono o dal
+// computer del centro, qui si segna solo che è stato sollecitato. L'importo non cambia mai.
+export async function mandaSollecito(addebitoId: string, canale: 'app' | 'whatsapp' | 'email'): Promise<string> {
+  const centro = await requireCentro()
+  const utente = await getUtente()
+  const a = await leggiAddebito(addebitoId)
+  if (!a || a.centro !== centro._id) throw new Error('Addebito non trovato')
+  if (canale === 'app') {
+    const n = await sollecita([a], utente!.id, null)
+    aggiorna()
+    return n ? 'Notifica mandata alla famiglia.' : 'La famiglia non ha ancora l’app collegata.'
+  }
+  await sql()`update addebiti set solleciti = solleciti + 1, sollecitato_il = now() where id = ${a.id} and centro = ${centro._id}`
+  aggiorna()
+  return canale === 'whatsapp' ? 'Sollecito via WhatsApp segnato.' : 'Sollecito via email segnato.'
 }
 
 // ---------- Allenatore: sollecito al suo gruppo ----------

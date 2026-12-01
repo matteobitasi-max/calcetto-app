@@ -34,28 +34,28 @@ type TesseratoLavagna = {
     scadenza?: string
     id?: string
   }
+  dataNascita?: string | null
+  email?: string | null
+  telefono?: string | null
+  account?: boolean
+  pagamenti?: { scaduti: number; importoScaduto: number; daPagare: number; inArrivo: number; pagati: number }
 }
 
-// Il certificato medico sulla scheda: verde valido, arancio in scadenza, rosso scaduto o mancante (con il file da aprire).
-function Certificato({ c }: { c: TesseratoLavagna['certificato'] }) {
-  const data = c.scadenza ? c.scadenza.slice(5).split('-').reverse().join('/') + '/' + c.scadenza.slice(2, 4) : ''
-  const testo =
-    c.stato === 'mancante' ? 'Certificato medico assente' : c.stato === 'scaduto' ? `Certificato medico scaduto il ${data}` : `Certificato medico OK · valido al ${data}`
-  const colore =
-    c.stato === 'valido'
-      ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200'
-      : c.stato === 'in_scadenza'
-        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
-        : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200'
-  const pill = <span className={`whitespace-nowrap rounded-full px-1.5 py-px text-[10px] font-bold ${colore}`}>{testo}</span>
-  return c.id ? (
-    <a href={`/api/certificato/${c.id}`} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} title="Apri il certificato">
-      {pill}
-    </a>
-  ) : (
-    pill
-  )
+// Pallino di stato: verde certificato valido e nessun pagamento scaduto, arancio se manca una delle due, rosso se mancano entrambe.
+const certificatoOk = (t: TesseratoLavagna) => t.certificato.stato === 'valido' || t.certificato.stato === 'in_scadenza'
+const pagamentiOk = (t: TesseratoLavagna) => !t.pagamenti?.scaduti
+function Pallino({ t }: { t: TesseratoLavagna }) {
+  const ok = Number(certificatoOk(t)) + Number(pagamentiOk(t))
+  const [colore, testo] =
+    ok === 2
+      ? ['bg-green-500', 'Tutto in regola']
+      : ok === 1
+        ? ['bg-orange-500', certificatoOk(t) ? 'Pagamento scaduto' : 'Certificato medico assente o scaduto']
+        : ['bg-red-600', 'Certificato medico e pagamenti da sistemare']
+  return <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${colore}`} title={testo} aria-label={testo} />
 }
+const euro = (c: number) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(c / 100)
+
 type GruppoLavagna = {
   id: string
   nome: string
@@ -68,60 +68,112 @@ const DA_ASSEGNARE = '__da-assegnare'
 // Tutti gli iscritti in un riquadro che scorre: nome, età, gruppi, certificato; cerca e filtra per gruppo.
 export function ElencoIscritti({ tesserati, gruppi }: { tesserati: TesseratoLavagna[]; gruppi: { id: string; nome: string }[] }) {
   const [cerca, setCerca] = useState('')
-  const [gruppo, setGruppo] = useState('')
+  // i gruppi scelti nel filtro (anche più di uno; DA_ASSEGNARE = chi non ha gruppo); vuoto = tutti
+  const [scelti, setScelti] = useState<string[]>([])
+  const [aperto, setAperto] = useState(false)
+  const filtro = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!aperto) return
+    const chiudi = (e: PointerEvent) => !filtro.current?.contains(e.target as Node) && setAperto(false)
+    document.addEventListener('pointerdown', chiudi)
+    return () => document.removeEventListener('pointerdown', chiudi)
+  }, [aperto])
+  const cambia = (id: string) => setScelti((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))
   const nome = new Map(gruppi.map((g) => [g.id, g.nome]))
   const lista = useMemo(() => {
     const q = cerca.trim().toLowerCase()
     return tesserati
-      .filter((t) => (gruppo === DA_ASSEGNARE ? t.gruppi.length === 0 : !gruppo || t.gruppi.includes(gruppo)))
+      .filter((t) => !scelti.length || (scelti.includes(DA_ASSEGNARE) && t.gruppi.length === 0) || t.gruppi.some((g) => scelti.includes(g)))
       .filter((t) => !q || t.nome.toLowerCase().includes(q))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'it'))
-  }, [tesserati, cerca, gruppo])
+  }, [tesserati, cerca, scelti])
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[28rem] dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="flex flex-col gap-2.5 rounded-2xl border border-stone-200 bg-white p-3 lg:h-[calc(100dvh-14rem)] lg:min-h-[28rem] dark:border-zinc-800 dark:bg-zinc-900">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-bold">👥 Iscritti</h2>
+        <h2 className="font-bold">Iscritti</h2>
         <span className="rounded-full bg-stone-100 px-2 text-xs tabular-nums text-stone-600 dark:bg-zinc-800 dark:text-zinc-300">
           {lista.length === tesserati.length ? tesserati.length : `${lista.length} / ${tesserati.length}`}
         </span>
       </div>
       <div className="flex gap-2">
-        <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="🔍 Cerca un iscritto…" className={`${input} min-w-0 flex-1`} />
-        <select value={gruppo} onChange={(e) => setGruppo(e.target.value)} aria-label="Gruppo" className={`${input} w-auto`}>
-          <option value="">Tutti</option>
-          {gruppi.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.nome}
-            </option>
-          ))}
-          <option value={DA_ASSEGNARE}>Da assegnare</option>
-        </select>
+        <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca per nome…" className={`${input} min-w-0 flex-1`} />
+        {/* filtro per gruppi: uno o più insieme */}
+        <div ref={filtro} className="relative">
+          <button
+            type="button"
+            onClick={() => setAperto((x) => !x)}
+            aria-label="Filtra per gruppo"
+            aria-expanded={aperto}
+            className={`relative flex h-full items-center justify-center rounded-xl border px-3 ${
+              scelti.length ? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300' : 'border-stone-300 text-stone-600 hover:bg-stone-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+              <path d="M4 6h16M7 12h10M10 18h4" />
+            </svg>
+            {scelti.length > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white">{scelti.length}</span>
+            )}
+          </button>
+          {aperto && (
+            <div className="absolute right-0 top-full z-20 mt-1.5 w-56 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+              <p className="px-2 pb-1 pt-0.5 text-xs font-semibold text-stone-500">Gruppi</p>
+              {[...gruppi, { id: DA_ASSEGNARE, nome: 'Da assegnare' }].map((g) => (
+                <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-stone-100 dark:hover:bg-zinc-800">
+                  <input type="checkbox" checked={scelti.includes(g.id)} onChange={() => cambia(g.id)} className="h-4 w-4 accent-orange-500" />
+                  <span className="min-w-0 flex-1 truncate">{g.nome}</span>
+                  <span className="text-xs tabular-nums text-stone-400">{g.id === DA_ASSEGNARE ? tesserati.filter((t) => !t.gruppi.length).length : tesserati.filter((t) => t.gruppi.includes(g.id)).length}</span>
+                </label>
+              ))}
+              {scelti.length > 0 && (
+                <button type="button" onClick={() => setScelti([])} className="mt-1 w-full rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-orange-700 hover:bg-stone-100 dark:text-orange-400 dark:hover:bg-zinc-800">
+                  Togli i filtri (tutti)
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       {lista.length === 0 ? (
         <p className="py-6 text-center text-sm text-stone-500">{tesserati.length ? 'Nessuno con questi filtri.' : 'Ancora nessun iscritto.'}</p>
       ) : (
         <ul className="-mx-1 max-h-[60vh] flex-1 divide-y divide-stone-100 overflow-y-auto overscroll-contain px-1 lg:max-h-none dark:divide-zinc-800">
-          {lista.map((t) => (
-            <li key={t.id} className="flex items-center gap-2 py-2 text-sm">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">
-                  {t.nome}
-                  {t.eta != null && <span className="ml-1 font-normal text-stone-500">· {t.eta} anni</span>}
-                  {t.genitore && (
-                    <span className="ml-1" title="Gestito da un genitore">
-                      👨‍👧
-                    </span>
+          {lista.map((t) => {
+            const ok = t.certificato.stato === 'valido' || t.certificato.stato === 'in_scadenza'
+            const scade = t.certificato.scadenza?.split('-').reverse().join('/')
+            return (
+              <li key={t.id} className="flex items-center gap-3 py-1.5 text-sm">
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-semibold">{t.nome}</span>
+                  {t.eta != null && <span className="text-stone-500"> · {t.eta}</span>}
+                  <span className="ml-2 text-xs text-stone-500">
+                    {t.gruppi.length ? t.gruppi.map((g) => nome.get(g) ?? 'gruppo').join(', ') : <span className="text-amber-700 dark:text-amber-400">Da assegnare</span>}
+                  </span>
+                </span>
+                {/* certificato medico: spuntato (verde) se c'è ed è valido, vuoto (rosso) se manca o è scaduto */}
+                <span
+                  className={`flex shrink-0 items-center gap-1.5 text-xs font-semibold ${ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+                  title={ok ? `Certificato medico valido fino al ${scade}` : t.certificato.stato === 'scaduto' ? `Certificato medico scaduto il ${scade}` : 'Certificato medico assente'}
+                >
+                  <span
+                    aria-hidden
+                    className={`flex h-4 w-4 items-center justify-center rounded border-2 text-[10px] leading-none ${ok ? 'border-green-600 bg-green-600 text-white' : 'border-red-500'}`}
+                  >
+                    {ok ? '✓' : ''}
+                  </span>
+                  <span className="hidden sm:inline">{ok ? `Certificato al ${scade}` : t.certificato.stato === 'scaduto' ? 'Certificato scaduto' : 'Certificato assente'}</span>
+                </span>
+                {/* il file caricato: si apre e si stampa (o si salva in PDF) */}
+                <span className="w-5 shrink-0 text-center">
+                  {t.certificato.id && (
+                    <a href={`/api/certificato/${t.certificato.id}?stampa=1`} target="_blank" rel="noopener" title="Apri e stampa il certificato" className="text-base hover:opacity-70">
+                      📎
+                    </a>
                   )}
                 </span>
-                <span className="block truncate text-xs text-stone-500">
-                  {t.gruppi.length ? t.gruppi.map((g) => nome.get(g) ?? 'gruppo').join(', ') : <span className="text-amber-700 dark:text-amber-400">Da assegnare</span>}
-                </span>
-                <span className="mt-1 block">
-                  <Certificato c={t.certificato} />
-                </span>
-              </span>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>
@@ -148,6 +200,8 @@ export function LavagnaTesserati({ tesserati, gruppi, allenatori }: { tesserati:
   const [errore, setErrore] = useState<string | null>(null)
   const [, avvia] = useTransition()
   const trascinato = useRef<{ id: string; da: string | null } | null>(null)
+  const [scheda, setScheda] = useState<string | null>(null)
+  const aperta = locale.find((t) => t.id === scheda)
 
   const filtrati = useMemo(() => {
     const q = cerca.trim().toLowerCase()
@@ -254,58 +308,24 @@ export function LavagnaTesserati({ tesserati, gruppi, allenatori }: { tesserati:
                     onDragStart={() => (trascinato.current = { id: t.id, da: verso })}
                     className="flex cursor-grab items-center gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-sm active:cursor-grabbing dark:border-zinc-700 dark:bg-zinc-950"
                   >
+                    <Pallino t={t} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{t.nome}</span>
-                      <span className="mt-0.5 block">
-                        <Certificato c={t.certificato} />
-                      </span>
                       <span className="block text-xs text-stone-500">
                         {t.eta != null ? `${t.eta} anni` : 'età ?'}
-                        {t.genitore && ' · 👪 genitore'}
                         {t.gruppi.length > 1 && ` · ${t.gruppi.length} gruppi`}
                       </span>
                     </span>
-                    <select
-                      aria-label={`Sposta ${t.nome}`}
-                      value=""
-                      onChange={(e) => {
-                        const v = e.target.value
-                        if (v.startsWith('sposta:')) muovi(t.id, verso, v.slice(7) || null)
-                        else if (v.startsWith('anche:')) muovi(t.id, null, v.slice(6))
-                        else if (v === 'togli') muovi(t.id, verso, null)
-                        else if (v === 'elimina' && confirm(`Eliminare ${t.nome} dai tesserati? Esce da tutti i gruppi.`)) {
-                          avvia(async () => {
-                            applica({ elimina: t.id })
-                            await eliminaTesseratoCentro(t.id, t.gruppi)
-                          })
-                        }
-                      }}
-                      className="w-9 shrink-0 rounded-lg border border-stone-200 bg-transparent py-1 text-center text-xs dark:border-zinc-700"
+                    {/* la scheda del tesserato */}
+                    <button
+                      type="button"
+                      onClick={() => setScheda(t.id)}
+                      aria-label={`Scheda di ${t.nome}`}
+                      title="Apri la scheda"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center self-start rounded-full border border-stone-300 font-serif text-xs font-bold italic text-stone-600 hover:border-orange-500 hover:text-orange-600 dark:border-zinc-600 dark:text-zinc-300"
                     >
-                      <option value="">⋯</option>
-                      <optgroup label="Sposta in">
-                        {gruppi
-                          .filter((g) => g.id !== verso)
-                          .map((g) => (
-                            <option key={g.id} value={`sposta:${g.id}`}>
-                              → {g.nome}
-                            </option>
-                          ))}
-                      </optgroup>
-                      {verso && (
-                        <optgroup label="Aggiungi anche a">
-                          {gruppi
-                            .filter((g) => !t.gruppi.includes(g.id))
-                            .map((g) => (
-                              <option key={g.id} value={`anche:${g.id}`}>
-                                + {g.nome}
-                              </option>
-                            ))}
-                        </optgroup>
-                      )}
-                      {verso && <option value="togli">Togli da {c.nome}</option>}
-                      <option value="elimina">Elimina tesserato</option>
-                    </select>
+                      i
+                    </button>
                   </li>
                 ))}
                 {c.lista.length === 0 && <li className="py-3 text-center text-xs text-stone-400">{c.id === DA_ASSEGNARE ? 'Nessuno da assegnare' : 'Trascina qui i tesserati'}</li>}
@@ -314,7 +334,181 @@ export function LavagnaTesserati({ tesserati, gruppi, allenatori }: { tesserati:
           )
         })}
       </div>
+      {aperta && (
+        <SchedaTesserato
+          t={aperta}
+          gruppi={gruppi}
+          chiudi={() => setScheda(null)}
+          aggiungi={(g) => muovi(aperta.id, null, g)}
+          togli={(g) => muovi(aperta.id, g, null)}
+          elimina={() => {
+            if (!confirm(`Eliminare ${aperta.nome} dai tesserati? Esce da tutti i gruppi.`)) return
+            setScheda(null)
+            avvia(async () => {
+              applica({ elimina: aperta.id })
+              await eliminaTesseratoCentro(aperta.id, aperta.gruppi)
+            })
+          }}
+        />
+      )}
     </section>
+  )
+}
+
+// La scheda del tesserato (in stile The Cap: testata sul campo a strisce, iniziali, gruppi), con certificato,
+// pagamenti, contatti e le azioni: aggiungi o togli da un gruppo (comodo sul telefono, dove non si trascina), elimina.
+function SchedaTesserato({
+  t,
+  gruppi,
+  chiudi,
+  aggiungi,
+  togli,
+  elimina,
+}: {
+  t: TesseratoLavagna
+  gruppi: GruppoLavagna[]
+  chiudi: () => void
+  aggiungi: (g: string) => void
+  togli: (g: string) => void
+  elimina: () => void
+}) {
+  const finestra = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    finestra.current?.showModal()
+  }, [])
+  const iniziali = t.nome
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((x) => x[0])
+    .join('')
+    .toUpperCase()
+  const nascita = t.dataNascita ? t.dataNascita.split('-').reverse().join('/') : null
+  const scade = t.certificato.scadenza?.split('-').reverse().join('/')
+  const p = t.pagamenti
+  const altri = gruppi.filter((g) => !t.gruppi.includes(g.id))
+  const riga = 'flex items-center justify-between gap-3 py-2 text-sm'
+  return (
+    <dialog
+      ref={finestra}
+      onClose={chiudi}
+      onClick={(e) => e.target === finestra.current && finestra.current?.close()}
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] overflow-hidden rounded-3xl bg-white p-0 text-stone-900 shadow-2xl backdrop:bg-black/50 dark:bg-zinc-900 dark:text-zinc-100"
+    >
+      {/* testata */}
+      <div className="relative bg-[repeating-linear-gradient(90deg,#008538_0_28px,#00a049_28px_56px)] px-5 pb-5 pt-6 text-white">
+        <button type="button" onClick={() => finestra.current?.close()} aria-label="Chiudi" className="absolute right-3 top-3 rounded-full bg-black/20 px-2.5 py-0.5 text-lg leading-none hover:bg-black/30">
+          ×
+        </button>
+        <div className="flex items-center gap-4">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white text-xl font-extrabold text-green-800 ring-4 ring-white/40">{iniziali}</span>
+          <div className="min-w-0">
+            <p className="truncate text-xl font-extrabold leading-tight drop-shadow">{t.nome}</p>
+            <p className="text-sm text-white/90">
+              {t.eta != null ? `${t.eta} anni` : 'Età non indicata'}
+              {nascita && ` · ${nascita}`}
+            </p>
+            <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold">
+              <Pallino t={t} />
+              {certificatoOk(t) && pagamentiOk(t) ? 'Tutto in regola' : 'Da sistemare'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-h-[60vh] space-y-4 overflow-y-auto px-5 py-4">
+        {/* gruppi */}
+        <section className="space-y-2">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-stone-500">Gruppi</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {t.gruppi.length === 0 && <span className="text-sm text-amber-700 dark:text-amber-400">Da assegnare</span>}
+            {t.gruppi.map((g) => (
+              <span key={g} className="flex items-center gap-1 rounded-full bg-green-100 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-green-900 dark:bg-green-950 dark:text-green-200">
+                {gruppi.find((x) => x.id === g)?.nome ?? 'Gruppo'}
+                <button type="button" onClick={() => togli(g)} aria-label="Togli dal gruppo" title="Togli dal gruppo" className="rounded-full px-1 hover:bg-green-200 dark:hover:bg-green-900">
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          {altri.length > 0 && (
+            <select value="" onChange={(e) => e.target.value && aggiungi(e.target.value)} className={`${input} py-1.5`} aria-label="Aggiungi a un gruppo">
+              <option value="">+ Aggiungi a un gruppo…</option>
+              {altri.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.nome}
+                </option>
+              ))}
+            </select>
+          )}
+        </section>
+
+        <section className="divide-y divide-stone-100 dark:divide-zinc-800">
+          {/* certificato */}
+          <div className={riga}>
+            <span className="font-semibold">Certificato medico</span>
+            <span className="flex items-center gap-2">
+              <span className={`text-xs font-semibold ${certificatoOk(t) ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                {certificatoOk(t) ? `✓ valido al ${scade}` : t.certificato.stato === 'scaduto' ? `scaduto il ${scade}` : 'assente'}
+              </span>
+              {t.certificato.id && (
+                <a href={`/api/certificato/${t.certificato.id}?stampa=1`} target="_blank" rel="noopener" title="Apri e stampa il certificato">
+                  📎
+                </a>
+              )}
+            </span>
+          </div>
+          {/* pagamenti */}
+          <div className={riga}>
+            <span className="font-semibold">Pagamenti</span>
+            <span className="text-right text-xs">
+              {p?.scaduti ? (
+                <span className="block font-semibold text-red-600 dark:text-red-400">
+                  {p.scaduti} {p.scaduti === 1 ? 'scaduto' : 'scaduti'} · {euro(p.importoScaduto)}
+                </span>
+              ) : (
+                <span className="block font-semibold text-green-700 dark:text-green-400">✓ in regola</span>
+              )}
+              {!!p?.daPagare && <span className="block text-stone-500">{euro(p.daPagare)} da pagare</span>}
+              {!!p?.inArrivo && <span className="block text-sky-700 dark:text-sky-400">{p.inArrivo} in arrivo (SEPA/bonifico)</span>}
+            </span>
+          </div>
+          {/* famiglia e contatti */}
+          <div className={riga}>
+            <span className="font-semibold">{t.genitore ? 'Genitore' : 'Account'}</span>
+            <span className="text-xs text-stone-600 dark:text-zinc-300">
+              {t.genitore ? '✓ collegato' : t.account ? '✓ ha il suo account' : 'non ancora collegato'}
+              {t.genitore && t.account && ' · figlio con account'}
+            </span>
+          </div>
+          {(t.email || t.telefono) && (
+            <div className={riga}>
+              <span className="font-semibold">Contatti</span>
+              <span className="min-w-0 text-right text-xs">
+                {t.email && (
+                  <a href={`mailto:${t.email}`} className="block truncate text-orange-700 hover:underline dark:text-orange-400">
+                    {t.email}
+                  </a>
+                )}
+                {t.telefono && (
+                  <a href={`tel:${t.telefono}`} className="block text-orange-700 hover:underline dark:text-orange-400">
+                    {t.telefono}
+                  </a>
+                )}
+              </span>
+            </div>
+          )}
+        </section>
+
+        <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-3 dark:border-zinc-800">
+          <a href="/centro/quote" className="text-sm font-semibold text-orange-700 hover:underline dark:text-orange-400">
+            Quote e pagamenti ›
+          </a>
+          <button type="button" onClick={elimina} className="rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40">
+            Elimina tesserato
+          </button>
+        </div>
+      </div>
+    </dialog>
   )
 }
 

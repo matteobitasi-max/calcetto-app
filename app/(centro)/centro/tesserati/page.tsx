@@ -6,6 +6,7 @@ import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
 import { creaLinkIscrizione } from '@/app/tesserati-actions'
 import { ElencoIscritti, LavagnaTesserati, FormAllenatore, FormGruppo, FormTesserato, RigaAllenatore, CopiaLink, BottoneImporta, ElencoInviti } from '@/components/tesserati-centro'
 import { invitiDelCentro } from '@/lib/inviti-tesserati'
+import { addebitiDelCentro } from '@/lib/pagamenti-tesserati'
 
 // Gestionale › Tesserati: gli allenatori del centro (con The Club Pro gratis per tre), i gruppi (leghe "Squadra"
 // del centro, ognuna con il suo allenatore) e i tesserati da trascinare nei gruppi. In alto il link d'iscrizione
@@ -26,9 +27,27 @@ export default function TesseratiPage() {
 async function Tesserati() {
   const centro = await requireCentro()
   const [tesserati, gruppi, dove] = await Promise.all([tesseratiDelCentro(centro._id), gruppiDelCentro(centro._id), appartenenze(centro._id)])
-  const [certificati, inviti, base] = await Promise.all([ultimiCertificati(tesserati.map((t) => t.id)), invitiDelCentro(centro._id), baseUrl()])
+  const [certificati, inviti, base, addebiti] = await Promise.all([
+    ultimiCertificati(tesserati.map((t) => t.id)),
+    invitiDelCentro(centro._id),
+    baseUrl(),
+    addebitiDelCentro(centro._id).catch(() => []),
+  ])
   const allenatori = centro.allenatori ?? []
   const conClub = allenatori.filter((a) => a.clubPro).length
+  // lo stato dei pagamenti di ognuno: scaduti (importo), da pagare non ancora scaduti, in arrivo (SEPA/bonifico)
+  const pagamentiDi = (id: string) => {
+    const suoi = addebiti.filter((a) => a.tesserato === id)
+    const somma = (l: typeof suoi) => l.reduce((x, a) => x + a.importo, 0)
+    const scaduti = suoi.filter((a) => a.scaduto)
+    return {
+      scaduti: scaduti.length,
+      importoScaduto: somma(scaduti),
+      daPagare: somma(suoi.filter((a) => a.stato === 'da_pagare' && !a.scaduto)),
+      inArrivo: suoi.filter((a) => a.stato === 'in_attesa').length,
+      pagati: suoi.filter((a) => a.stato === 'pagato').length,
+    }
+  }
   const schede = tesserati.map((t) => ({
     id: t.id,
     nome: `${t.nome} ${t.cognome}`,
@@ -40,6 +59,11 @@ async function Tesserati() {
       scadenza: certificati.get(t.id)?.scadenza,
       id: certificati.get(t.id)?.id,
     },
+    dataNascita: t.dataNascita,
+    email: t.email,
+    telefono: t.telefono,
+    account: !!t.account,
+    pagamenti: pagamentiDi(t.id),
   }))
   const link = centro.codiceIscrizione ? `${await baseUrl()}/iscrizione/${centro.codiceIscrizione}` : null
 
