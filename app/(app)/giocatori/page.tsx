@@ -8,6 +8,7 @@ import { SwipeRiga } from '@/components/swipe-riga'
 import { convocaGiocatore, rimuoviDallaLega } from '@/app/actions'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
+import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
 import { formaDellaLega, ioPro, legaPro } from '@/lib/pro'
 
 export default function GiocatoriPage({ searchParams }: PageProps<'/giocatori'>) {
@@ -31,6 +32,16 @@ async function Rosa({ searchParams }: { searchParams: PageProps<'/giocatori'>['s
     me.isAdmin ? ioPro(me.lega._id) : false,
   ])
   const t = await getT()
+  // gruppo di un centro sportivo: per l'allenatore, quali certificati medici non sono validi (solo la validità, non il file)
+  const certificati =
+    me.isAdmin && me.lega.centro ? await ultimiCertificati(players.filter((p) => p.attivo !== false && p.tesserato).map((p) => p.tesserato!)).catch(() => null) : null
+  const certificatiDaSistemare = certificati
+    ? players
+        .filter((p) => p.attivo !== false && p.tesserato)
+        .map((p) => ({ p, c: certificati.get(p.tesserato!) }))
+        .map((x) => ({ ...x, stato: statoCertificato(x.c) }))
+        .filter((x) => x.stato !== 'valido')
+    : []
   // Pro: forma di ognuno (freccia accanto al voto, la vedono tutti) e, per gli organizzatori con il loro Pro, le proposte di nuovi voti
   const analisi = pro ? await formaDellaLega(me.lega._id) : null
   // la prossima partita (non di un torneo) in cui l'organizzatore può convocare chi non si è ancora convocato
@@ -101,6 +112,23 @@ async function Rosa({ searchParams }: { searchParams: PageProps<'/giocatori'>['s
           </span>
           <span aria-hidden>›</span>
         </Link>
+      )}
+      {certificati && (
+        <details className="mb-4 rounded-xl border border-zinc-200 bg-white p-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <summary className={`cursor-pointer font-semibold ${certificatiDaSistemare.length ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+            🩺 {certificatiDaSistemare.length ? t.n(certificatiDaSistemare.length, '{n} certificato medico da sistemare', '{n} certificati medici da sistemare') : t('Certificati medici tutti validi')}
+          </summary>
+          <ul className="mt-2 space-y-1">
+            {certificatiDaSistemare.map(({ p, c, stato }) => (
+              <li key={p._id} className="flex justify-between gap-2">
+                <span>{displayName(p)}</span>
+                <span className={stato === 'in_scadenza' ? 'text-amber-700 dark:text-amber-400' : 'text-red-700 dark:text-red-400'}>
+                  {stato === 'mancante' ? t('manca') : stato === 'scaduto' ? t('scaduto il {data}', { data: c!.scadenza.split('-').reverse().join('/') }) : t('scade il {data}', { data: c!.scadenza.split('-').reverse().join('/') })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {me.isAdmin && !mioPro && (
         <p className="mb-4 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/50 dark:text-zinc-300">

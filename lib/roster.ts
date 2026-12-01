@@ -143,6 +143,8 @@ export type Player = {
   pro?: boolean
   /** Pro: data dell'ultima partita già valutata per aggiornare le caratteristiche. */
   revisioneIl?: string
+  /** Tesserato di un centro sportivo (gruppo del centro): l'id nella tabella tesserati. */
+  tesserato?: string
   /** Tolto dalla lega da un organizzatore (non compare più nella rosa). */
   rimosso?: boolean
   /** Ha già fatto l'accesso (la scheda è collegata a un account). */
@@ -152,7 +154,7 @@ export type Player = {
   caratteristicheBase?: Partial<Record<Skill, number>>
 }
 
-export const playerFields = `_id, _rev, "legaId": lega._ref, nome, cognome, soprannome, numero, email, telefono, dataNascita, foto, ruolo, piede, badge, notifiche, isAdmin, puoInserireRisultati, attivo, indisponibile, revisioneIl, "rimosso": defined(rimossoIl), "collegato": defined(clerkUserId), caratteristiche, caratteristicheBase, wrapVisti,
+export const playerFields = `_id, _rev, "legaId": lega._ref, tesserato, nome, cognome, soprannome, numero, email, telefono, dataNascita, foto, ruolo, piede, badge, notifiche, isAdmin, puoInserireRisultati, attivo, indisponibile, revisioneIl, "rimosso": defined(rimossoIl), "collegato": defined(clerkUserId), caratteristiche, caratteristicheBase, wrapVisti,
   "pro": defined(clerkUserId) && count(*[_type == "abbonamento" && clerkUserId == ^.clerkUserId && attivo != false && (!defined(scadenza) || scadenza > now())]) > 0`
 
 

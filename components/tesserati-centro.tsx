@@ -19,7 +19,34 @@ import {
 const input = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950'
 const bottone = 'rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-60'
 
-type TesseratoLavagna = { id: string; nome: string; eta: number | null; genitore: boolean; gruppi: string[] }
+type TesseratoLavagna = {
+  id: string
+  nome: string
+  eta: number | null
+  genitore: boolean
+  gruppi: string[]
+  certificato: { stato: 'valido' | 'in_scadenza' | 'scaduto' | 'mancante'; scadenza?: string; id?: string }
+}
+
+// Il certificato medico sulla scheda: verde valido, arancio in scadenza, rosso scaduto o mancante (con il file da aprire).
+function Certificato({ c }: { c: TesseratoLavagna['certificato'] }) {
+  const data = c.scadenza ? c.scadenza.slice(5).split('-').reverse().join('/') + '/' + c.scadenza.slice(2, 4) : ''
+  const testo = c.stato === 'mancante' ? 'manca' : c.stato === 'scaduto' ? `scaduto ${data}` : `fino ${data}`
+  const colore =
+    c.stato === 'valido'
+      ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200'
+      : c.stato === 'in_scadenza'
+        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+        : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200'
+  const pill = <span className={`rounded-full px-1.5 py-px text-[10px] font-bold ${colore}`}>🩺 {testo}</span>
+  return c.id ? (
+    <a href={`/api/certificato/${c.id}`} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} title="Apri il certificato">
+      {pill}
+    </a>
+  ) : (
+    pill
+  )
+}
 type GruppoLavagna = { id: string; nome: string; allenatori: string[]; allenatoreKey?: string }
 
 const DA_ASSEGNARE = '__da-assegnare'
@@ -128,6 +155,9 @@ export function LavagnaTesserati({ tesserati, gruppi, allenatori }: { tesserati:
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{t.nome}</span>
+                      <span className="mt-0.5 block">
+                        <Certificato c={t.certificato} />
+                      </span>
                       <span className="block text-xs text-stone-500">
                         {t.eta != null ? `${t.eta} anni` : 'età ?'}
                         {t.genitore && ' · 👪 genitore'}

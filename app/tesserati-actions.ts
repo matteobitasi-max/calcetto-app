@@ -10,6 +10,7 @@ import { utenteDaEmail } from '@/lib/centro-app'
 import { regalaClub, togliClubRegalato } from '@/lib/abbonamenti'
 import { inviaAUtenti } from '@/lib/push'
 import { creaTesserato, eliminaTesserato, eta, mettiInGruppo, registraConsenso, tesserato, togliDaGruppo } from '@/lib/tesserati'
+import { MAX_BYTE, TIPI_FILE, salvaCertificato, type TipoCertificato } from '@/lib/certificati'
 
 export type EsitoTesserati = { error?: string; ok?: boolean } | undefined
 type FormState = EsitoTesserati
@@ -271,4 +272,34 @@ export async function iscriviTesserati(codice: string, _prev: FormState, fd: For
     }).catch(() => undefined)
   }
   redirect('/tesserati?iscritti=1')
+}
+
+// ---------- Certificato medico ----------
+
+// Lo carica il genitore (o il tesserato stesso), oppure il centro: foto o PDF, tipo e scadenza.
+export async function caricaCertificato(tesseratoId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const utente = await getUtente()
+  if (!utente) return { error: 'Accesso richiesto.' }
+  const t = await tesserato(tesseratoId)
+  if (!t) return { error: 'Tesserato non trovato.' }
+  const famiglia = t.tutore === utente.id || t.account === utente.id
+  const gestore = !famiglia && (await sanity.fetch<number>(`count(*[_type == "centro" && _id == $c && $u in gestori])`, { c: t.centro, u: utente.id })) > 0
+  if (!famiglia && !gestore) return { error: 'Non puoi caricare il certificato di questo tesserato.' }
+  const tipo = str(fd, 'tipo') as TipoCertificato
+  if (tipo !== 'agonistico' && tipo !== 'non_agonistico') return { error: 'Scegli il tipo di certificato.' }
+  const scadenza = str(fd, 'scadenza')
+  if (!GIORNO.test(scadenza)) return { error: 'Scrivi la data di scadenza del certificato.' }
+  const file = fd.get('file')
+  if (!(file instanceof File) || file.size === 0) return { error: 'Scegli la foto o il PDF del certificato.' }
+  if (file.size > MAX_BYTE) return { error: 'Il file è troppo grande (massimo 4,5 MB): fai una foto o un PDF più leggero.' }
+  if (!TIPI_FILE.includes(file.type)) return { error: 'Carica una foto (JPG, PNG, HEIC) o un PDF.' }
+  await salvaCertificato({ tesserato: t.id, tipo, scadenza, dati: Buffer.from(await file.arrayBuffer()), tipoFile: file.type, caricatoDa: utente.id })
+  // il centro lo sa subito (se l'ha caricato la famiglia)
+  if (famiglia) {
+    const gestori = await sanity.fetch<string[]>(`*[_type == "centro" && _id == $c][0].gestori`, { c: t.centro })
+    if (gestori?.length) await inviaAUtenti(gestori, { title: '🩺 Certificato medico caricato', body: `${t.nome} ${t.cognome}: valido fino al ${scadenza.split('-').reverse().join('/')}`, url: '/centro/tesserati', tag: `certificato-${t.id}` }).catch(() => undefined)
+  }
+  revalidatePath('/tesserati')
+  revalidatePath('/centro/tesserati')
+  return { ok: true }
 }

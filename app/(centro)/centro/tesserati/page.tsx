@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { requireCentro, ALLENATORI_CLUB_GRATIS } from '@/lib/centro'
 import { appartenenze, eta, gruppiDelCentro, tesseratiDelCentro } from '@/lib/tesserati'
 import { baseUrl } from '@/lib/url'
+import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
 import { creaLinkIscrizione } from '@/app/tesserati-actions'
 import { LavagnaTesserati, FormAllenatore, FormGruppo, FormTesserato, RigaAllenatore, CopiaLink } from '@/components/tesserati-centro'
 
@@ -19,6 +20,7 @@ export default function TesseratiPage() {
 async function Tesserati() {
   const centro = await requireCentro()
   const [tesserati, gruppi, dove] = await Promise.all([tesseratiDelCentro(centro._id), gruppiDelCentro(centro._id), appartenenze(centro._id)])
+  const certificati = await ultimiCertificati(tesserati.map((t) => t.id))
   const allenatori = centro.allenatori ?? []
   const conClub = allenatori.filter((a) => a.clubPro).length
   const link = centro.codiceIscrizione ? `${await baseUrl()}/iscrizione/${centro.codiceIscrizione}` : null
@@ -98,6 +100,7 @@ async function Tesserati() {
           eta: eta(t.dataNascita),
           genitore: !!t.tutore,
           gruppi: dove.get(t.id) ?? [],
+          certificato: { stato: statoCertificato(certificati.get(t.id)), scadenza: certificati.get(t.id)?.scadenza, id: certificati.get(t.id)?.id },
         }))}
       />
     </div>

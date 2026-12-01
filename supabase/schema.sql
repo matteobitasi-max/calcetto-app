@@ -89,3 +89,141 @@ create table if not exists notifiche (
 create index if not exists notifiche_account on notifiche (account, il desc);
 alter table notifiche enable row level security;
 revoke all on notifiche from anon, authenticated;
+
+-- ---------- Certificati medici dei tesserati ----------
+-- Il file sta nell'archivio privato (bucket "foto", id "certificato-…"): lo vedono solo il centro e il genitore
+-- (o il tesserato), attraverso il server. L'allenatore vede solo se è valido e fino a quando.
+create table if not exists certificati (
+  id text primary key,
+  tesserato text not null references tesserati (id) on delete cascade,
+  tipo text not null check (tipo in ('non_agonistico', 'agonistico')),
+  scadenza date not null,
+  file text not null,
+  tipo_file text not null,
+  caricato_da text not null,
+  il timestamptz not null default now(),
+  -- la data dell'ultimo avviso di scadenza mandato (per non ripeterlo)
+  avvisato date
+);
+create index if not exists certificati_tesserato on certificati (tesserato, il desc);
+
+-- ---------- Pagamenti dei tesserati (Stripe Connect) ----------
+-- L'account Stripe del centro (i soldi vanno a lui) e la commissione di The Cap in punti base (di base 0).
+create table if not exists stripe_centri (
+  centro text primary key,
+  account text not null,
+  pronto boolean not null default false,
+  commissione_bps int not null default 0,
+  il timestamptz not null default now()
+);
+-- Le quote: di un gruppo (o di tutto il centro), una volta sola o ogni mese. Importi in centesimi.
+create table if not exists quote (
+  id text primary key,
+  centro text not null,
+  gruppo text,
+  nome text not null,
+  importo int not null check (importo > 0),
+  ricorrenza text not null check (ricorrenza in ('unica', 'mensile')),
+  scadenza date,
+  giorno int check (giorno between 1 and 28),
+  dal date,
+  al date,
+  attiva boolean not null default true,
+  creato_da text not null,
+  il timestamptz not null default now()
+);
+create index if not exists quote_centro on quote (centro);
+-- Cosa deve pagare ogni tesserato: da una quota (una per mese, se mensile) o una richiesta del centro.
+create table if not exists addebiti (
+  id text primary key,
+  centro text not null,
+  tesserato text not null references tesserati (id) on delete cascade,
+  quota text references quote (id) on delete set null,
+  descrizione text not null,
+  periodo text not null default '',
+  importo int not null check (importo > 0),
+  scadenza date not null,
+  stato text not null default 'da_pagare' check (stato in ('da_pagare', 'in_attesa', 'pagato', 'annullato')),
+  pagato_il timestamptz,
+  sollecitato_il timestamptz,
+  solleciti int not null default 0,
+  creato_da text not null,
+  il timestamptz not null default now(),
+  unique (quota, tesserato, periodo)
+);
+create index if not exists addebiti_centro on addebiti (centro, stato);
+create index if not exists addebiti_tesserato on addebiti (tesserato);
+-- Ogni pagamento (dall'app con Stripe, o segnato a mano dal centro: contanti, POS).
+create table if not exists pagamenti (
+  id text primary key,
+  addebito text not null references addebiti (id) on delete cascade,
+  centro text not null,
+  metodo text not null,
+  importo int not null,
+  commissione int not null default 0,
+  stripe_sessione text unique,
+  stripe_pagamento text,
+  stato text not null check (stato in ('avviato', 'in_attesa', 'riuscito', 'fallito')),
+  pagato_da text,
+  registrato_da text,
+  il timestamptz not null default now()
+);
+create index if not exists pagamenti_addebito on pagamenti (addebito);
+-- Le ricevute (molti centri sono ASD): numero progressivo per centro e anno.
+create table if not exists ricevute (
+  id text primary key,
+  centro text not null,
+  anno int not null,
+  numero int not null,
+  pagamento text not null unique references pagamenti (id) on delete cascade,
+  intestatario text not null,
+  tesserato text not null,
+  causale text not null,
+  importo int not null,
+  il timestamptz not null default now(),
+  unique (centro, anno, numero)
+);
+-- Gli eventi di Stripe già elaborati (Stripe può mandare lo stesso evento più volte).
+create table if not exists stripe_eventi (
+  id text primary key,
+  il timestamptz not null default now()
+);
+-- La bacheca dei solleciti: il centro (a tutti quelli che mancano) o l'allenatore (al suo gruppo).
+-- Ogni riga è per un tesserato: la vede solo la sua famiglia.
+create table if not exists bacheca (
+  id bigserial primary key,
+  centro text not null,
+  tesserato text not null references tesserati (id) on delete cascade,
+  gruppo text,
+  addebito text references addebiti (id) on delete set null,
+  testo text not null,
+  autore text not null,
+  il timestamptz not null default now()
+);
+create index if not exists bacheca_tesserato on bacheca (tesserato, il desc);
+
+-- ---------- Inviti personali dei tesserati ----------
+-- Import da Excel: un link per ogni tesserato (il genitore, aprendolo, ne diventa il tutore). Account del figlio:
+-- il genitore manda al figlio un link per collegare il suo account (sotto i 14 anni solo con il consenso del genitore).
+create table if not exists inviti_tesserati (
+  token_hash text primary key,
+  tesserato text not null references tesserati (id) on delete cascade,
+  tipo text not null check (tipo in ('genitore', 'figlio')),
+  creato_da text not null,
+  il timestamptz not null default now(),
+  accettato_il timestamptz,
+  accettato_da text,
+  sollecitato_il timestamptz
+);
+create index if not exists inviti_tesserati_tesserato on inviti_tesserati (tesserato);
+
+alter table certificati enable row level security;
+alter table stripe_centri enable row level security;
+alter table quote enable row level security;
+alter table addebiti enable row level security;
+alter table pagamenti enable row level security;
+alter table ricevute enable row level security;
+alter table stripe_eventi enable row level security;
+alter table bacheca enable row level security;
+alter table inviti_tesserati enable row level security;
+revoke all on certificati, stripe_centri, quote, addebiti, pagamenti, ricevute, stripe_eventi, bacheca, inviti_tesserati from anon, authenticated;
