@@ -325,4 +325,10 @@ export const comune: Record<string, string> = {
   "Allenamenti": "Workouts",
   "Nessun allenamento letto: in Health Connect › Autorizzazioni app › The Cap attiva “Allenamento”, e controlla che l’app dell’orologio (Fitbit, Garmin Connect…) condivida attività, passi e distanza con Health Connect.": "No workout read: in Health Connect › App permissions › The Cap turn on “Exercise”, and check that your watch app (Fitbit, Garmin Connect…) shares activities, steps and distance with Health Connect.",
   "Nessun allenamento letto: in Impostazioni › Salute › Accesso ai dati e dispositivi › The Cap attiva “Allenamenti”, e in Garmin Connect › App collegate › Apple Salute attiva le attività.": "No workout read: in Settings › Health › Data Access & Devices › The Cap turn on “Workouts”, and in Garmin Connect › Connected Apps › Apple Health turn on activities.",
+  "I miei tesserati": "My members",
+  "Dai tesserati": "From members",
+  "Tesserati del centro": "Centre members",
+  "Cerca per nome…": "Search by name…",
+  "Nessun tesserato da aggiungere.": "No members to add.",
+  "senza gruppo": "no group",
 }

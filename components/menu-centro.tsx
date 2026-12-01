@@ -7,6 +7,7 @@ const SEZIONI = [
   { href: '/centro', label: '📅 Calendario' },
   { href: '/centro/pagamenti', label: '💶 Pagamenti' },
   { href: '/centro/clienti', label: '👥 Clienti' },
+  { href: '/centro/tesserati', label: '🎽 Tesserati' },
   { href: '/centro/statistiche', label: '📊 Statistiche' },
   { href: '/centro/impostazioni', label: '⚙️ Impostazioni' },
 ]
@@ -47,7 +48,7 @@ export function MenuCentroBasso() {
   const attiva = (href: string) => {
     if (href === '/centro') return (percorso === '/centro' && (!vista || vista === 'giorno')) || percorso.startsWith('/centro/prenot')
     if (href.startsWith('/centro?')) return percorso === '/centro' && (vista === 'mese' || vista === 'settimana')
-    if (href === '/centro/altro') return ['/centro/altro', '/centro/statistiche', '/centro/impostazioni', '/centro/clienti'].some((x) => percorso.startsWith(x))
+    if (href === '/centro/altro') return ['/centro/altro', '/centro/statistiche', '/centro/impostazioni', '/centro/clienti', '/centro/tesserati'].some((x) => percorso.startsWith(x))
     return percorso.startsWith(href)
   }
   return (

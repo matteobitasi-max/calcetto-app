@@ -38,21 +38,60 @@ export async function sincronizzaAbbonamento(utente: string, email?: string) {
   if (!r.ok) throw new Error(`RevenueCat ${r.status}`)
   const { subscriber } = (await r.json()) as Subscriber
   const club = await scrivi(subscriber, ENTITLEMENT_CLUB, `abbonamento-club-${idDoc(utente).replace('abbonamento-', '')}`, utente, email, 'club')
-  // Club scaduto o rimborsato: nelle leghe in cui l'aveva acceso questo utente passa a un altro organizzatore
-  // della lega che ha il Club attivo (e un posto libero). Se non c'è nessuno la lega resta una squadra:
-  // si segna quando è scaduto, e dopo la tolleranza è in sola lettura (lib/club-stato.ts).
+  // il Club dato gratis da un centro sportivo vale come quello comprato
+  await aggiornaLegheClub(utente, club.attivo || (await clubDaCentro(utente)), club.scadenza ?? undefined)
+  return scrivi(subscriber, ENTITLEMENT_PRO, idDoc(utente), utente, email)
+}
+
+// Club scaduto o rimborsato (o tolto dal centro): nelle leghe in cui l'aveva acceso questo utente passa a un altro
+// organizzatore della lega che ha il Club attivo (e un posto libero). Se non c'è nessuno la lega resta una squadra:
+// si segna quando è scaduto, e dopo la tolleranza è in sola lettura (lib/club-stato.ts).
+export async function aggiornaLegheClub(utente: string, attivo: boolean, scadenza?: string) {
   const leghe = await sanity.fetch<{ _id: string; clubScadeIl?: string }[]>(`*[_type == "league" && clubDi == $utente]{_id, clubScadeIl}`, { utente })
   for (const l of leghe) {
-    if (club.attivo) {
+    if (attivo) {
       // rinnovato o riattivato: il Club torna pieno
       if (l.clubScadeIl) await sanity.patch(l._id).unset(['clubScadeIl']).commit()
       continue
     }
     const erede = await altroConClub(l._id, utente)
     if (erede) await sanity.patch(l._id).set({ clubDi: erede }).unset(['clubScadeIl']).commit()
-    else if (!l.clubScadeIl) await sanity.patch(l._id).set({ clubScadeIl: club.scadenza ?? new Date().toISOString() }).commit()
+    else if (!l.clubScadeIl) await sanity.patch(l._id).set({ clubScadeIl: scadenza ?? new Date().toISOString() }).commit()
   }
-  return scrivi(subscriber, ENTITLEMENT_PRO, idDoc(utente), utente, email)
+}
+
+// ---------- The Club Pro dato da un centro sportivo ai suoi allenatori (gestionale › Tesserati) ----------
+// È una scheda "abbonamento" del Club come le altre (fonte "centro", senza scadenza): vale finché il centro
+// non toglie il segno o l'allenatore dal centro.
+const idClubCentro = (centro: string, utente: string) => `abbonamento-centro-${centro}-${utente}`.replace(/[^\w.-]/g, '_')
+
+export async function clubDaCentro(utente: string) {
+  return (await sanity.fetch<number>(`count(*[_type == "abbonamento" && fonte == "centro" && clerkUserId == $utente && attivo != false])`, { utente })) > 0
+}
+
+export async function regalaClub(centro: string, utente: string, email?: string) {
+  await sanity.createOrReplace({
+    _id: idClubCentro(centro, utente),
+    _type: 'abbonamento',
+    clerkUserId: utente,
+    piano: 'club',
+    fonte: 'centro',
+    centro: { _type: 'reference', _ref: centro, _weak: true },
+    attivo: true,
+    dal: new Date().toISOString(),
+    ...(email ? { email } : {}),
+  } as never)
+  await aggiornaLegheClub(utente, true)
+}
+
+export async function togliClubRegalato(centro: string, utente: string) {
+  await sanity.patch(idClubCentro(centro, utente)).set({ attivo: false }).commit().catch(() => null)
+  // ha ancora il Club (comprato, o da un altro centro)?
+  const ancora = await sanity.fetch<number>(
+    `count(*[_type == "abbonamento" && piano == "club" && clerkUserId == $utente && attivo != false && (!defined(scadenza) || scadenza > now())])`,
+    { utente },
+  )
+  await aggiornaLegheClub(utente, ancora > 0)
 }
 
 async function scrivi(subscriber: Subscriber['subscriber'], entitlement: string, id: string, utente: string, email?: string, piano?: 'club') {

@@ -1,0 +1,274 @@
+'use server'
+
+import { randomInt } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { sanity } from '@/lib/sanity'
+import { getUtente, isTitolare, requireAdmin, SKILLS } from '@/lib/player'
+import { ALLENATORI_CLUB_GRATIS, requireCentro, type AllenatoreCentro, type Centro } from '@/lib/centro'
+import { utenteDaEmail } from '@/lib/centro-app'
+import { regalaClub, togliClubRegalato } from '@/lib/abbonamenti'
+import { inviaAUtenti } from '@/lib/push'
+import { creaTesserato, eliminaTesserato, eta, mettiInGruppo, registraConsenso, tesserato, togliDaGruppo } from '@/lib/tesserati'
+
+export type EsitoTesserati = { error?: string; ok?: boolean } | undefined
+type FormState = EsitoTesserati
+
+// Gestionale › Tesserati (centro), "Aggiungi dai tesserati" (allenatore) e iscrizione dei figli (genitore).
+
+const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim()
+const GIORNO = /^\d{4}-\d{2}-\d{2}$/
+const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+async function codiceLibero(lunghezza: number) {
+  for (;;) {
+    const codice = Array.from({ length: lunghezza }, () => ALFABETO[randomInt(ALFABETO.length)]).join('')
+    const usato = await sanity.fetch<number>(`count(*[(_type in ["league", "tournament"] && codiceInvito == $c) || (_type == "centro" && codiceIscrizione == $c)])`, { c: codice })
+    if (!usato) return codice
+  }
+}
+
+// Il gruppo (lega) deve essere di questo centro.
+async function gruppoDelCentro(centro: Centro, legaId: string) {
+  const ok = await sanity.fetch<number>(`count(*[_type == "league" && _id == $id && centro._ref == $centro])`, { id: legaId, centro: centro._id })
+  if (!ok) throw new Error('Gruppo non trovato')
+}
+
+async function tesseratoDelCentro(centro: Centro, id: string) {
+  const t = await tesserato(id)
+  if (!t || t.centro !== centro._id) throw new Error('Tesserato non trovato')
+  return t
+}
+
+const aggiorna = () => revalidatePath('/centro/tesserati')
+
+// ---------- Allenatori del centro ----------
+
+export async function aggiungiAllenatore(_prev: FormState, fd: FormData): Promise<FormState> {
+  const centro = await requireCentro()
+  const email = str(fd, 'email').toLowerCase()
+  const id = await utenteDaEmail(email)
+  if (!id) return { error: 'Nessun account The Cap con questa email: chiedi all’allenatore di registrarsi nell’app e riprova.' }
+  if ((centro.allenatori ?? []).some((a) => a.clerkUserId === id)) return { error: 'È già tra gli allenatori.' }
+  const { clerkClient } = await import('@clerk/nextjs/server')
+  const u = await (await clerkClient()).users.getUser(id).catch(() => null)
+  const nome = [u?.firstName, u?.lastName].filter(Boolean).join(' ') || email.split('@')[0]
+  const nuovo: AllenatoreCentro = { _key: id.replace(/[^\w-]/g, ''), clerkUserId: id, nome, email }
+  await sanity.patch(centro._id).setIfMissing({ allenatori: [] }).append('allenatori', [nuovo]).commit()
+  aggiorna()
+  return { ok: true }
+}
+
+export async function togliAllenatore(key: string) {
+  const centro = await requireCentro()
+  const a = (centro.allenatori ?? []).find((x) => x._key === key)
+  if (!a) return
+  if (a.clubPro) await togliClubRegalato(centro._id, a.clerkUserId)
+  await sanity.patch(centro._id).unset([`allenatori[_key == ${JSON.stringify(key)}]`]).commit()
+  aggiorna()
+}
+
+// The Club Pro gratis a un allenatore (al massimo ALLENATORI_CLUB_GRATIS per centro, solo centri verificati).
+export async function impostaClubAllenatore(key: string, si: boolean): Promise<string | null> {
+  const centro = await requireCentro()
+  const lista = centro.allenatori ?? []
+  const a = lista.find((x) => x._key === key)
+  if (!a) return 'Allenatore non trovato'
+  if (si) {
+    if (centro.verifica !== 'approvato' && !(await isTitolare())) return 'The Club Pro per gli allenatori si attiva quando il centro è verificato.'
+    if (lista.filter((x) => x.clubPro && x._key !== key).length >= ALLENATORI_CLUB_GRATIS) return `Puoi dare The Club Pro al massimo a ${ALLENATORI_CLUB_GRATIS} allenatori.`
+    await regalaClub(centro._id, a.clerkUserId, a.email)
+  } else {
+    await togliClubRegalato(centro._id, a.clerkUserId)
+  }
+  await sanity.patch(centro._id).set({ [`allenatori[_key == ${JSON.stringify(key)}].clubPro`]: si }).commit()
+  aggiorna()
+  return null
+}
+
+// ---------- Gruppi ----------
+
+// L'allenatore del gruppo: la sua scheda nella lega (organizzatore, ruolo allenatore). Gli altri allenatori
+// del gruppo, se `unico`, escono (una sola operazione per cambiare l'allenatore).
+async function impostaAllenatore(legaId: string, a: AllenatoreCentro, unico: boolean) {
+  const id = `player-${legaId}-${a.clerkUserId}`
+  const [nome, ...resto] = a.nome.split(' ')
+  await sanity.createIfNotExists({
+    _id: id,
+    _type: 'player',
+    lega: { _type: 'reference', _ref: legaId },
+    nome: nome || 'Allenatore',
+    ...(resto.length && { cognome: resto.join(' ') }),
+    ...(a.email && { email: a.email }),
+    clerkUserId: a.clerkUserId,
+    isAdmin: true,
+    ruolo: 'allenatore',
+    attivo: true,
+    caratteristiche: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 5])),
+  })
+  await sanity.patch(id).set({ attivo: true, isAdmin: true, ruolo: 'allenatore' }).unset(['rimossoIl']).commit()
+  if (!unico) return
+  const altri = await sanity.fetch<string[]>(
+    `*[_type == "player" && lega._ref == $lega && ruolo == "allenatore" && isAdmin == true && attivo != false && _id != $id]._id`,
+    { lega: legaId, id },
+  )
+  if (!altri.length) return
+  const tx = sanity.transaction()
+  for (const x of altri) tx.patch(x, (p) => p.set({ attivo: false, isAdmin: false, rimossoIl: new Date().toISOString() }))
+  await tx.commit()
+}
+
+// Nuovo gruppo: una lega "Squadra" del centro (il Club lo dà il centro: niente abbonamento di nessuno).
+export async function creaGruppo(_prev: FormState, fd: FormData): Promise<FormState> {
+  const centro = await requireCentro()
+  const utente = await getUtente()
+  const nome = str(fd, 'nome')
+  if (nome.length < 2 || nome.length > 40) return { error: 'Il nome del gruppo deve avere tra 2 e 40 caratteri.' }
+  const allenatore = (centro.allenatori ?? []).find((a) => a._key === str(fd, 'allenatore'))
+  const lega = await sanity.create({
+    _type: 'league',
+    nome,
+    codiceInvito: await codiceLibero(6),
+    creataDa: utente!.id,
+    centro: { _type: 'reference', _ref: centro._id, _weak: true },
+    club: true,
+    tipo: 'squadra',
+    ...(centro.posto && { citta: { nome: centro.indirizzo ?? centro.nome, lat: centro.posto.lat, lon: centro.posto.lon } }),
+  })
+  if (allenatore) await impostaAllenatore(lega._id, allenatore, true)
+  aggiorna()
+  return { ok: true }
+}
+
+export async function cambiaAllenatoreGruppo(legaId: string, key: string) {
+  const centro = await requireCentro()
+  await gruppoDelCentro(centro, legaId)
+  const a = (centro.allenatori ?? []).find((x) => x._key === key)
+  if (!a) throw new Error('Allenatore non trovato')
+  await impostaAllenatore(legaId, a, true)
+  aggiorna()
+}
+
+// ---------- Tesserati ----------
+
+// Sposta (da un gruppo a un altro), aggiunge (da "Da assegnare": da = null) o toglie (a = null) con un'azione sola.
+export async function spostaTesserato(tesseratoId: string, da: string | null, a: string | null) {
+  const centro = await requireCentro()
+  const t = await tesseratoDelCentro(centro, tesseratoId)
+  if (da === a) return
+  if (a) {
+    await gruppoDelCentro(centro, a)
+    await mettiInGruppo(t, a)
+  }
+  if (da) {
+    await gruppoDelCentro(centro, da)
+    await togliDaGruppo(t.id, da)
+  }
+  aggiorna()
+}
+
+export async function nuovoTesserato(_prev: FormState, fd: FormData): Promise<FormState> {
+  const centro = await requireCentro()
+  const utente = await getUtente()
+  const nome = str(fd, 'nome').slice(0, 40)
+  const cognome = str(fd, 'cognome').slice(0, 40)
+  const nascita = str(fd, 'dataNascita')
+  if (!nome || !cognome) return { error: 'Scrivi nome e cognome.' }
+  if (nascita && !GIORNO.test(nascita)) return { error: 'Data di nascita non valida.' }
+  const id = await creaTesserato({
+    centro: centro._id,
+    nome,
+    cognome,
+    dataNascita: nascita || null,
+    email: str(fd, 'email').toLowerCase().slice(0, 120) || null,
+    telefono: str(fd, 'telefono').slice(0, 30) || null,
+    creatoDa: utente!.id,
+  })
+  const gruppo = str(fd, 'gruppo')
+  if (gruppo) {
+    await gruppoDelCentro(centro, gruppo)
+    const t = await tesserato(id)
+    if (t) await mettiInGruppo(t, gruppo)
+  }
+  aggiorna()
+  return { ok: true }
+}
+
+export async function eliminaTesseratoCentro(tesseratoId: string, gruppi: string[]) {
+  const centro = await requireCentro()
+  await tesseratoDelCentro(centro, tesseratoId)
+  for (const g of gruppi) {
+    await gruppoDelCentro(centro, g)
+    await togliDaGruppo(tesseratoId, g)
+  }
+  await eliminaTesserato(tesseratoId)
+  aggiorna()
+}
+
+// Il link d'iscrizione del centro (creato la prima volta che serve).
+export async function creaLinkIscrizione() {
+  const centro = await requireCentro()
+  if (!centro.codiceIscrizione) await sanity.patch(centro._id).set({ codiceIscrizione: await codiceLibero(8) }).commit()
+  aggiorna()
+}
+
+// ---------- Allenatore: aggiunge al suo gruppo un tesserato del centro ----------
+
+export async function aggiungiTesseratoAlGruppo(tesseratoId: string) {
+  const me = await requireAdmin()
+  if (!me.lega.centro) throw new Error('Questa lega non è un gruppo di un centro')
+  const t = await tesserato(tesseratoId)
+  if (!t || t.centro !== me.lega.centro) throw new Error('Tesserato non trovato')
+  await mettiInGruppo(t, me.lega._id)
+  revalidatePath('/giocatori', 'layout')
+}
+
+// ---------- Genitore: iscrive i figli (o sé stesso) con il link del centro ----------
+
+export async function iscriviTesserati(codice: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const utente = await getUtente()
+  if (!utente) redirect(`/sign-in?redirect_url=${encodeURIComponent(`/iscrizione/${codice}`)}`)
+  const centro = await sanity.fetch<{ _id: string; nome: string; gestori?: string[] } | null>(`*[_type == "centro" && codiceIscrizione == $c][0]{_id, nome, gestori}`, { c: codice.toUpperCase() })
+  if (!centro) return { error: 'Link di iscrizione non valido: chiedine uno nuovo al centro.' }
+
+  const righe: { nome: string; cognome: string; nascita: string; io: boolean }[] = []
+  for (let i = 0; i < 8; i++) {
+    const nome = str(fd, `nome_${i}`).slice(0, 40)
+    const cognome = str(fd, `cognome_${i}`).slice(0, 40)
+    const nascita = str(fd, `nascita_${i}`)
+    if (!nome && !cognome && !nascita) continue
+    if (!nome || !cognome || !GIORNO.test(nascita)) return { error: 'Per ogni persona servono nome, cognome e data di nascita.' }
+    const anni = eta(nascita)
+    if (anni == null || anni < 3 || anni > 99) return { error: 'Controlla le date di nascita.' }
+    righe.push({ nome, cognome, nascita, io: fd.get(`io_${i}`) === 'on' })
+  }
+  if (!righe.length) return { error: 'Aggiungi almeno una persona da iscrivere.' }
+  if (righe.filter((r) => r.io).length > 1) return { error: 'Solo una persona può essere “sono io”.' }
+  const minori = righe.some((r) => !r.io && (eta(r.nascita) ?? 0) < 18)
+  if (minori && fd.get('consenso') !== 'on') return { error: 'Per iscrivere un minore serve il consenso al trattamento dei suoi dati.' }
+
+  for (const r of righe) {
+    const id = await creaTesserato({
+      centro: centro._id,
+      nome: r.nome,
+      cognome: r.cognome,
+      dataNascita: r.nascita,
+      email: r.io ? (utente.emails[0] ?? null) : null,
+      telefono: utente.telefono || utente.telefoni[0] || null,
+      tutore: r.io ? null : utente.id,
+      account: r.io ? utente.id : null,
+      creatoDa: utente.id,
+    })
+    // il consenso del genitore per i dati del figlio, con la data
+    if (!r.io) await registraConsenso(id, 'privacy', utente.id)
+  }
+  if (centro.gestori?.length) {
+    await inviaAUtenti(centro.gestori, {
+      title: '🎽 Nuove iscrizioni',
+      body: `${righe.length === 1 ? '1 nuovo tesserato' : `${righe.length} nuovi tesserati`} da assegnare a un gruppo`,
+      url: '/centro/tesserati',
+      tag: 'tesserati',
+    }).catch(() => undefined)
+  }
+  redirect('/tesserati?iscritti=1')
+}

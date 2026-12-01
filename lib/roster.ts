@@ -105,6 +105,8 @@ export type Lega = {
   autoconvocazione?: boolean
   /** Squadra: pagelle a fine partita con note (di base sì; false per spegnerle). */
   pagelle?: boolean
+  /** Gruppo di un centro sportivo (gestionale › Tesserati): l'id del centro. */
+  centro?: string
   /** Club: giocatori per squadra (5, 6, 7, 8, 9 o 11, portiere compreso) e modulo preferito (es. 4-4-2). */
   formato?: number
   modulo?: string

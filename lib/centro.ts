@@ -55,7 +55,15 @@ export type Centro = {
   telegram?: { _key: string; chatId: string; nome: string }[]
   /** I contatti della scheda Google del posto (per la verifica: si chiama quel numero). */
   google?: { telefono?: string; sito?: string; mappa?: string }
+  /** Gli allenatori del centro (account The Cap). `clubPro`: The Club Pro gratis dato dal centro (al massimo ALLENATORI_CLUB_GRATIS). */
+  allenatori?: AllenatoreCentro[]
+  /** Il codice del link d'iscrizione dei tesserati (/iscrizione/<codice>): i genitori registrano i figli. */
+  codiceIscrizione?: string
 }
+
+export type AllenatoreCentro = { _key: string; clerkUserId: string; nome: string; email?: string; clubPro?: boolean }
+// The Club Pro gratis: quanti allenatori può segnare un centro.
+export const ALLENATORI_CLUB_GRATIS = 3
 
 export const ORE_ANNULLAMENTO = [0, 2, 6, 12, 24, 48] as const
 
@@ -105,7 +113,7 @@ export const OCCUPANO = '["confermata", "richiesta"]'
 
 const centroFields = `_id, nome, indirizzo, posto, telefono, "apre": coalesce(apre, "08:00"), "chiude": coalesce(chiude, "24:00"),
   "campi": coalesce(campi, []), "gestori": coalesce(gestori, []), "prenotazioniApp": coalesce(prenotazioniApp, "richiesta"),
-  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, pagamento, motivoRifiuto, ragioneSociale, piva, google, telegram, googleCalendar`
+  orari, "chiusure": coalesce(chiusure, []), "verifica": coalesce(verifica, "in_attesa"), "annullamentoOre": coalesce(annullamentoOre, 0), soloOreIntere, pagamento, motivoRifiuto, ragioneSociale, piva, google, telegram, googleCalendar, allenatori, codiceIscrizione`
 const prenotazioneFields = `_id, campo, inizio, fine, cliente, telefono, nota, prezzo, "stato": coalesce(stato, "confermata"), pagato, incassi, "serie": serie,
   "lega": lega->nome, "matchId": match._ref, "organizzatoreId": organizzatore._ref, email, preferenza`
 
