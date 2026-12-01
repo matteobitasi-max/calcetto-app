@@ -4,7 +4,8 @@ import { appartenenze, eta, gruppiDelCentro, tesseratiDelCentro } from '@/lib/te
 import { baseUrl } from '@/lib/url'
 import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
 import { creaLinkIscrizione } from '@/app/tesserati-actions'
-import { LavagnaTesserati, FormAllenatore, FormGruppo, FormTesserato, RigaAllenatore, CopiaLink } from '@/components/tesserati-centro'
+import { LavagnaTesserati, FormAllenatore, FormGruppo, FormTesserato, RigaAllenatore, CopiaLink, ImportaTesserati, ElencoInviti } from '@/components/tesserati-centro'
+import { invitiDelCentro } from '@/lib/inviti-tesserati'
 
 // Gestionale › Tesserati: gli allenatori del centro (con The Club Pro gratis per tre), i gruppi (leghe "Squadra"
 // del centro, ognuna con il suo allenatore) e i tesserati da trascinare nei gruppi. In alto il link d'iscrizione
@@ -20,7 +21,7 @@ export default function TesseratiPage() {
 async function Tesserati() {
   const centro = await requireCentro()
   const [tesserati, gruppi, dove] = await Promise.all([tesseratiDelCentro(centro._id), gruppiDelCentro(centro._id), appartenenze(centro._id)])
-  const certificati = await ultimiCertificati(tesserati.map((t) => t.id))
+  const [certificati, inviti, base] = await Promise.all([ultimiCertificati(tesserati.map((t) => t.id)), invitiDelCentro(centro._id), baseUrl()])
   const allenatori = centro.allenatori ?? []
   const conClub = allenatori.filter((a) => a.clubPro).length
   const link = centro.codiceIscrizione ? `${await baseUrl()}/iscrizione/${centro.codiceIscrizione}` : null
@@ -92,6 +93,19 @@ async function Tesserati() {
             <FormTesserato gruppi={gruppi.map((g) => ({ id: g._id, nome: g.nome }))} />
           </div>
         </section>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="space-y-2 rounded-2xl border border-stone-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <h2 className="font-bold">📥 Importa da Excel o CSV</h2>
+          <ImportaTesserati />
+        </section>
+        {inviti.length > 0 && (
+          <section className="space-y-2 rounded-2xl border border-stone-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <h2 className="font-bold">✉️ Inviti alle famiglie</h2>
+            <ElencoInviti centro={centro.nome} inviti={inviti.map((i) => ({ ...i, link: i.token ? `${base}/invito-tesserato/${i.token}` : null }))} />
+          </section>
+        )}
       </div>
 
       <LavagnaTesserati

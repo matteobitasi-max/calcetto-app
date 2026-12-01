@@ -172,7 +172,8 @@ export async function paga(addebitoId: string) {
   if (!utente) redirect('/sign-in?redirect_url=/tesserati')
   const a = await leggiAddebito(addebitoId)
   const t = a ? await tesserato(a.tesserato) : null
-  if (!a || !t || (t.tutore !== utente.id && t.account !== utente.id)) throw new Error('Pagamento non trovato')
+  // paga il genitore (o l'adulto senza genitore), non il figlio con il suo account
+  if (!a || !t || (t.tutore ? t.tutore !== utente.id : t.account !== utente.id)) throw new Error('Pagamento non trovato')
   const url = await avviaPagamento(a, { id: utente.id, email: utente.emails[0] }, `${t.nome} ${t.cognome}`, await baseUrl())
   redirect(url)
 }

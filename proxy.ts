@@ -4,7 +4,7 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 // /api/google-calendar con lo "state" firmato, /api/cron si protegge con CRON_SECRET, /api/calendario con il codice firmato,
 // /api/revenuecat con REVENUECAT_WEBHOOK_AUTH, /api/foto con il link firmato dal server. Gli inviti si aprono anche senza accesso (per scaricare l'app). /accesso-app gestisce da sé
 // chi non ha ancora fatto l'accesso (login delle app nel browser).
-const isPublicRoute = createRouteMatcher(['/api/telegram', '/api/google-calendar', '/sign-in(.*)', '/sign-up(.*)', '/accesso-app(.*)', '/invito/(.*)', '/iscrizione/(.*)', '/invito-torneo/(.*)', '/invito-squadra/(.*)', '/account-eliminato', '/api/strava/callback', '/api/cron/(.*)', '/api/calendario/(.*)', '/api/revenuecat', '/api/stripe', '/api/modello-giocatori', '/api/foto/(.*)'])
+const isPublicRoute = createRouteMatcher(['/api/telegram', '/api/google-calendar', '/sign-in(.*)', '/sign-up(.*)', '/accesso-app(.*)', '/invito/(.*)', '/iscrizione/(.*)', '/invito-tesserato/(.*)', '/invito-torneo/(.*)', '/invito-squadra/(.*)', '/account-eliminato', '/api/strava/callback', '/api/cron/(.*)', '/api/calendario/(.*)', '/api/revenuecat', '/api/stripe', '/api/modello-giocatori', '/api/foto/(.*)'])
 
 const conClerk = clerkMiddleware(async (auth, req) => {
   if (!isPublicRoute(req)) await auth.protect()

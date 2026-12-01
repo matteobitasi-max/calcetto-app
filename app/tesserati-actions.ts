@@ -9,9 +9,11 @@ import { ALLENATORI_CLUB_GRATIS, requireCentro, type AllenatoreCentro, type Cent
 import { utenteDaEmail } from '@/lib/centro-app'
 import { regalaClub, togliClubRegalato } from '@/lib/abbonamenti'
 import { inviaAUtenti } from '@/lib/push'
-import { creaTesserato, eliminaTesserato, eta, mettiInGruppo, registraConsenso, tesserato, togliDaGruppo } from '@/lib/tesserati'
+import { creaTesserato, eliminaTesserato, eta, mettiInGruppo, registraConsenso, tesserato, tesseratiDelCentro, togliDaGruppo } from '@/lib/tesserati'
 import { MAX_BYTE, TIPI_FILE, salvaCertificato, type TipoCertificato } from '@/lib/certificati'
 import { allineaAddebiti } from '@/lib/pagamenti-tesserati'
+import { accettaInvito, creaInvito, invitoFiglio, leggiInvito, segnaSollecitoInvito } from '@/lib/inviti-tesserati'
+import { baseUrl } from '@/lib/url'
 
 export type EsitoTesserati = { error?: string; ok?: boolean } | undefined
 type FormState = EsitoTesserati
@@ -307,4 +309,110 @@ export async function caricaCertificato(tesseratoId: string, _prev: FormState, f
   revalidatePath('/tesserati')
   revalidatePath('/centro/tesserati')
   return { ok: true }
+}
+
+// ---------- Import da Excel / CSV ----------
+
+export type RigaTesserato = { nome?: string; cognome?: string; nascita?: string; email?: string; telefono?: string; gruppo?: string }
+export type EsitoImportTesserati = { creati: number; doppioni: number; scartate: string[]; gruppiSconosciuti: string[] }
+
+// "12/03/2014", "12-3-2014", "2014-03-12" → AAAA-MM-GG
+function dataItaliana(x?: string) {
+  const v = (x ?? '').trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10)
+  const m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/)
+  if (!m) return null
+  const anno = m[3].length === 2 ? `20${m[3]}` : m[3]
+  return `${anno}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
+}
+
+// Crea le schede, le mette nei gruppi (per nome) e prepara per ognuna l'invito personale per la famiglia.
+export async function importaTesserati(righe: RigaTesserato[]): Promise<EsitoImportTesserati> {
+  const centro = await requireCentro()
+  const utente = await getUtente()
+  const { gruppiDelCentro } = await import('@/lib/tesserati')
+  const gruppi = new Map((await gruppiDelCentro(centro._id)).map((g) => [g.nome.trim().toLowerCase(), g._id]))
+  const esistenti = new Set((await tesseratiDelCentro(centro._id)).map((t) => `${t.nome}|${t.cognome}|${t.dataNascita ?? ''}`.toLowerCase()))
+  const esito: EsitoImportTesserati = { creati: 0, doppioni: 0, scartate: [], gruppiSconosciuti: [] }
+  for (const [i, r] of righe.slice(0, 1500).entries()) {
+    const nome = (r.nome ?? '').trim().slice(0, 40)
+    const cognome = (r.cognome ?? '').trim().slice(0, 40)
+    const nascita = dataItaliana(r.nascita)
+    if (!nome || !cognome) {
+      esito.scartate.push(`Riga ${i + 2}: mancano nome o cognome`)
+      continue
+    }
+    const chiave = `${nome}|${cognome}|${nascita ?? ''}`.toLowerCase()
+    if (esistenti.has(chiave)) {
+      esito.doppioni++
+      continue
+    }
+    esistenti.add(chiave)
+    const id = await creaTesserato({
+      centro: centro._id,
+      nome,
+      cognome,
+      dataNascita: nascita,
+      email: (r.email ?? '').trim().toLowerCase().slice(0, 120) || null,
+      telefono: (r.telefono ?? '').trim().slice(0, 30) || null,
+      creatoDa: utente!.id,
+    })
+    const nomeGruppo = (r.gruppo ?? '').trim()
+    const gruppo = nomeGruppo ? gruppi.get(nomeGruppo.toLowerCase()) : undefined
+    if (nomeGruppo && !gruppo && !esito.gruppiSconosciuti.includes(nomeGruppo)) esito.gruppiSconosciuti.push(nomeGruppo)
+    if (gruppo) {
+      const t = await tesserato(id)
+      if (t) await mettiInGruppo(t, gruppo)
+    }
+    await creaInvito(id, 'genitore', utente!.id)
+    esito.creati++
+  }
+  await allineaAddebiti(centro._id).catch(() => undefined)
+  aggiorna()
+  return esito
+}
+
+export async function segnaSollecitato(tesseratoId: string) {
+  const centro = await requireCentro()
+  await segnaSollecitoInvito(centro._id, tesseratoId)
+  aggiorna()
+}
+
+// ---------- Account del figlio ----------
+
+// Il genitore crea il link per il figlio (sotto i 14 anni vale come suo consenso, salvato con la data).
+export async function linkAccountFiglio(tesseratoId: string): Promise<string> {
+  const utente = await getUtente()
+  if (!utente) throw new Error('Accesso richiesto')
+  const t = await tesserato(tesseratoId)
+  if (!t || t.tutore !== utente.id) throw new Error('Solo il genitore può farlo')
+  if (t.account) throw new Error('Ha già il suo account collegato')
+  return `${await baseUrl()}/invito-tesserato/${await invitoFiglio(t, utente.id)}`
+}
+
+// ---------- Accettare un invito personale ----------
+
+export async function accettaInvitoTesserato(token: string, come: 'genitore' | 'io' | 'figlio', _prev: FormState, fd: FormData): Promise<FormState> {
+  const utente = await getUtente()
+  if (!utente) redirect(`/sign-in?redirect_url=${encodeURIComponent(`/invito-tesserato/${token}`)}`)
+  const invito = await leggiInvito(token)
+  if (!invito || invito.accettato) return { error: 'Questo invito non vale più: chiedine uno nuovo.' }
+  const t = await tesserato(invito.tesserato)
+  if (!t) return { error: 'Tesserato non trovato.' }
+  const anni = eta(t.dataNascita)
+  if (invito.tipo === 'figlio') {
+    if (come !== 'figlio') return { error: 'Questo link è per il figlio.' }
+    if (utente.id === t.tutore) return { error: 'Apri il link dal telefono di tuo figlio, accedendo con il suo account.' }
+  } else {
+    if (come === 'figlio') return { error: 'Invito non valido.' }
+    if (come === 'io' && anni != null && anni < 18) return { error: 'Per un minore accetta il genitore.' }
+    if (come === 'genitore' && fd.get('consenso') !== 'on') return { error: 'Serve il consenso al trattamento dei dati del minore.' }
+  }
+  await accettaInvito(token, t, utente.id, come)
+  const gestori = await sanity.fetch<string[] | null>(`*[_type == "centro" && _id == $c][0].gestori`, { c: t.centro })
+  if (gestori?.length && invito.tipo === 'genitore') {
+    await inviaAUtenti(gestori, { title: '✅ Invito accettato', body: `${t.nome} ${t.cognome}: la famiglia è su The Cap`, url: '/centro/tesserati', tag: `invito-${t.id}` }).catch(() => undefined)
+  }
+  revalidatePath('/', 'layout')
+  redirect(invito.tipo === 'figlio' ? '/' : '/tesserati')
 }

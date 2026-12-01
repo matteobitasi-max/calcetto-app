@@ -9,6 +9,7 @@ import { Card, Field } from '@/components/ui-base'
 import { buttonClass, inputClass } from '@/components/ui-classes'
 import { useT } from '@/components/lingua'
 import { RUOLI } from '@/lib/roster'
+import { leggiCsv } from '@/lib/leggi-csv'
 
 export type LegaImport = {
   id: string
@@ -43,39 +44,6 @@ const COLONNE: Record<string, keyof RigaImport | 'nomeCompleto'> = {
   prenom: 'nome', nom: 'cognome', courriel: 'email', telephone: 'telefono', surnom: 'soprannome', poste: 'ruolo', equipe: 'squadra', tournoi: 'torneo',
 }
 
-// CSV con ";" o "," e virgolette.
-function leggiCsv(testo: string): string[][] {
-  const separatore = (testo.split('\n')[0].match(/;/g)?.length ?? 0) >= (testo.split('\n')[0].match(/,/g)?.length ?? 0) ? ';' : ','
-  const righe: string[][] = []
-  let riga: string[] = []
-  let cella = ''
-  let tra = false
-  for (let i = 0; i < testo.length; i++) {
-    const c = testo[i]
-    if (tra) {
-      if (c === '"' && testo[i + 1] === '"') {
-        cella += '"'
-        i++
-      } else if (c === '"') tra = false
-      else cella += c
-    } else if (c === '"') tra = true
-    else if (c === separatore) {
-      riga.push(cella)
-      cella = ''
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && testo[i + 1] === '\n') i++
-      riga.push(cella)
-      righe.push(riga)
-      riga = []
-      cella = ''
-    } else cella += c
-  }
-  if (cella || riga.length) {
-    riga.push(cella)
-    righe.push(riga)
-  }
-  return righe
-}
 
 // Dalle righe del foglio (la prima è l'intestazione) ai giocatori.
 function inGiocatori(tabella: unknown[][]): RigaImport[] {

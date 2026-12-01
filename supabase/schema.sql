@@ -213,9 +213,13 @@ create table if not exists inviti_tesserati (
   il timestamptz not null default now(),
   accettato_il timestamptz,
   accettato_da text,
-  sollecitato_il timestamptz
+  sollecitato_il timestamptz,
+  -- il valore casuale da cui il server ricava il link (firmato con il suo segreto): così il centro può
+  -- rimandarlo nei solleciti, e nell'archivio non c'è il link in chiaro
+  nonce text
 );
 create index if not exists inviti_tesserati_tesserato on inviti_tesserati (tesserato);
+alter table inviti_tesserati add column if not exists nonce text;
 
 alter table certificati enable row level security;
 alter table stripe_centri enable row level security;

@@ -9,6 +9,7 @@ import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
 import { addebitiDi, bachecaDi, euro, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
 import { paga } from '@/app/pagamenti-tesserati-actions'
 import { SubmitButton } from '@/components/submit-button'
+import { LinkFiglio } from '@/components/link-figlio'
 
 // I miei tesserati: i figli che ho iscritto (o io stesso) nei centri sportivi, con il gruppo in cui sono.
 export default function MieiTesseratiPage({ searchParams }: PageProps<'/tesserati'>) {
@@ -63,6 +64,8 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                     {eta(t.dataNascita) != null && ` · ${eta(t.dataNascita)} anni`}
                   </p>
                   <p className="text-sm">{suoi.length ? `👥 ${suoi.join(', ')}` : '⏳ In attesa di un gruppo'}</p>
+                  {t.tutore === utente.id && !t.account && <LinkFiglio tesserato={t.id} nome={t.nome} sotto14={(eta(t.dataNascita) ?? 0) < 14} />}
+                  {t.tutore === utente.id && t.account && <p className="text-xs text-zinc-500">📱 Ha il suo account collegato</p>}
                   {(() => {
                     const c = certificati.get(t.id)
                     const s = statoCertificato(c)
@@ -90,7 +93,8 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                     )
                   })()}
                   {/* da pagare */}
-                  {addebiti.some((a) => a.tesserato === t.id) && (
+                  {/* i pagamenti sono del genitore (o dell'adulto che si è iscritto da solo), non del figlio */}
+                  {(t.tutore ? t.tutore === utente.id : t.account === utente.id) && addebiti.some((a) => a.tesserato === t.id) && (
                     <div className="space-y-1.5 border-t border-zinc-100 pt-2 dark:border-zinc-800">
                       <p className="text-sm font-semibold">💶 Quote</p>
                       <ul className="space-y-1.5">

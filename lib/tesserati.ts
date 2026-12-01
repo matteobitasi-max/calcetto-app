@@ -171,8 +171,9 @@ export async function mettiInGruppo(t: Tesserato, legaId: string) {
     nome: t.nome,
     cognome: t.cognome,
     ...(t.dataNascita && { dataNascita: t.dataNascita }),
-    // un figlio senza account suo: niente email e telefono (sono del genitore, e collegherebbero la scheda a lui)
-    ...(!t.tutore || t.account ? { ...(t.email && { email: t.email }), ...(t.telefono && { telefono: t.telefono }) } : {}),
+    // i contatti solo per chi ha l'account suo o è un adulto senza genitore: quelli di un minore sono del genitore
+    // (e collegherebbero la scheda a lui come giocatore al suo primo accesso)
+    ...(t.account || (!t.tutore && (eta(t.dataNascita) ?? 99) >= 18) ? { ...(t.email && { email: t.email }), ...(t.telefono && { telefono: t.telefono }) } : {}),
     ...(t.account && { clerkUserId: t.account }),
     ...(t.tutore && !t.account && { tutore: t.tutore }),
     tesserato: t.id,

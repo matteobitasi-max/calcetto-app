@@ -11,6 +11,10 @@ import {
   nuovoTesserato,
   spostaTesserato,
   togliAllenatore,
+  importaTesserati,
+  segnaSollecitato,
+  type EsitoImportTesserati,
+  type RigaTesserato,
 } from '@/app/tesserati-actions'
 
 // Gestionale › Tesserati, la parte interattiva: la lavagna dei gruppi (trascina i tesserati da una colonna
@@ -350,6 +354,165 @@ export function CopiaLink({ link, testo }: { link: string; testo: string }) {
       <a href={`https://wa.me/?text=${encodeURIComponent(testo)}`} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-green-600 px-3 py-2 text-sm font-semibold text-white">
         WhatsApp
       </a>
+    </div>
+  )
+}
+
+// ---------- Import da Excel / CSV ----------
+
+const COLONNE: Record<string, 'nome' | 'cognome' | 'nascita' | 'email' | 'telefono' | 'gruppo'> = {
+  nome: 'nome',
+  cognome: 'cognome',
+  'data di nascita': 'nascita',
+  'data nascita': 'nascita',
+  nascita: 'nascita',
+  'nato il': 'nascita',
+  data: 'nascita',
+  email: 'email',
+  'e-mail': 'email',
+  mail: 'email',
+  'email genitore': 'email',
+  telefono: 'telefono',
+  cellulare: 'telefono',
+  cell: 'telefono',
+  'telefono genitore': 'telefono',
+  gruppo: 'gruppo',
+  squadra: 'gruppo',
+  categoria: 'gruppo',
+}
+
+export function ImportaTesserati() {
+  const [righe, setRighe] = useState<RigaTesserato[] | null>(null)
+  const [errore, setErrore] = useState<string | null>(null)
+  const [esito, setEsito] = useState<EsitoImportTesserati | null>(null)
+  const [inCorso, avvia] = useTransition()
+
+  const carica = async (f: File) => {
+    setErrore(null)
+    setEsito(null)
+    try {
+      const { leggiCsv } = await import('@/lib/leggi-csv')
+      const tabella: unknown[][] = /\.csv$|\.txt$/i.test(f.name) ? leggiCsv(await f.text()) : await (await import('read-excel-file/browser')).readSheet(f)
+      const [testata, ...resto] = tabella
+      const campi = (testata ?? []).map((c) => COLONNE[String(c ?? '').trim().toLowerCase()])
+      if (!campi.includes('nome') || !campi.includes('cognome')) {
+        setErrore('Nella prima riga servono almeno le colonne “Nome” e “Cognome” (poi Data di nascita, Email, Telefono, Gruppo).')
+        return
+      }
+      const lette = resto
+        .map((r) => {
+          const x: RigaTesserato = {}
+          campi.forEach((c, i) => {
+            const v = r[i]
+            if (!c || v == null || v === '') return
+            x[c] = v instanceof Date ? v.toISOString().slice(0, 10) : String(v).trim()
+          })
+          return x
+        })
+        .filter((x) => x.nome || x.cognome)
+      setRighe(lette)
+    } catch {
+      setErrore('Non riesco a leggere il file: usa un Excel (.xlsx) o un CSV.')
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-stone-500">
+        Colonne: <b>Nome, Cognome</b>, Data di nascita, Email, Telefono (del genitore, per i minori), Gruppo (come lo hai chiamato qui). Ognuno riceve un
+        invito personale da mandare alla famiglia.
+      </p>
+      <input type="file" accept=".xlsx,.csv,.txt" onChange={(e) => e.target.files?.[0] && carica(e.target.files[0])} className="block w-full text-sm" />
+      {errore && <p className="text-xs font-semibold text-red-600">{errore}</p>}
+      {righe && !esito && (
+        <button type="button" disabled={inCorso || !righe.length} onClick={() => avvia(async () => setEsito(await importaTesserati(righe)))} className={bottone}>
+          {inCorso ? 'Importo…' : `Importa ${righe.length} ${righe.length === 1 ? 'tesserato' : 'tesserati'}`}
+        </button>
+      )}
+      {esito && (
+        <div className="space-y-1 rounded-xl bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
+          <p className="font-semibold">
+            ✅ {esito.creati} {esito.creati === 1 ? 'tesserato importato' : 'tesserati importati'}
+            {esito.doppioni > 0 && ` · ${esito.doppioni} già presenti (saltati)`}
+          </p>
+          {esito.gruppiSconosciuti.length > 0 && <p>Gruppi non trovati (sono in “Da assegnare”): {esito.gruppiSconosciuti.join(', ')}</p>}
+          {esito.scartate.length > 0 && <p className="text-red-700">Scartate: {esito.scartate.slice(0, 5).join('; ')}{esito.scartate.length > 5 ? '…' : ''}</p>}
+          <p>Gli inviti da mandare alle famiglie sono qui sotto.</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Gli inviti personali (dall'import): chi non ha ancora accettato, con il link da mandare o da sollecitare.
+export function ElencoInviti({ inviti, centro }: { inviti: { tesserato: string; nome: string; email: string | null; telefono: string | null; link: string | null; accettato: boolean; sollecitato: string | null }[]; centro: string }) {
+  const [, avvia] = useTransition()
+  const [solo, setSolo] = useState(true)
+  const lista = solo ? inviti.filter((i) => !i.accettato) : inviti
+  const accettati = inviti.filter((i) => i.accettato).length
+  const numero = (tel: string) => {
+    let n = tel.replace(/[^\d+]/g, '')
+    if (n.startsWith('00')) n = `+${n.slice(2)}`
+    if (!n.startsWith('+')) n = /^3\d{8,9}$/.test(n) ? `+39${n}` : `+${n}`
+    return n.replace(/\D/g, '')
+  }
+  const testo = (i: (typeof inviti)[number]) => `Ciao! ${centro} usa The Cap per allenamenti, presenze e quote. Questo è il link personale per ${i.nome}: ${i.link}`
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold">
+          {accettati}/{inviti.length} accettati
+        </span>
+        <label className="ml-auto flex items-center gap-1.5 text-xs text-stone-500">
+          <input type="checkbox" checked={solo} onChange={(e) => setSolo(e.target.checked)} /> Solo da accettare
+        </label>
+      </div>
+      <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto text-sm dark:divide-zinc-800">
+        {lista.map((i) => (
+          <li key={i.tesserato} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{i.nome}</span>
+              <span className="block truncate text-xs text-stone-500">
+                {i.accettato ? '✅ accettato' : i.sollecitato ? `sollecitato il ${new Date(i.sollecitato).toLocaleDateString('it-IT')}` : 'da mandare'}
+                {i.telefono && ` · ${i.telefono}`}
+                {i.email && ` · ${i.email}`}
+              </span>
+            </span>
+            {i.link && (
+              <span className="flex gap-1.5">
+                {i.telefono && (
+                  <a
+                    href={`https://wa.me/${numero(i.telefono)}?text=${encodeURIComponent(testo(i))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => avvia(() => segnaSollecitato(i.tesserato))}
+                    className="rounded-lg bg-green-600 px-2.5 py-1 text-xs font-semibold text-white"
+                  >
+                    WhatsApp
+                  </a>
+                )}
+                {i.email && (
+                  <a
+                    href={`mailto:${i.email}?subject=${encodeURIComponent(`${centro}: iscrizione su The Cap`)}&body=${encodeURIComponent(testo(i))}`}
+                    onClick={() => avvia(() => segnaSollecitato(i.tesserato))}
+                    className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-semibold dark:border-zinc-700"
+                  >
+                    Email
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigator.clipboard?.writeText(i.link!).then(() => avvia(() => segnaSollecitato(i.tesserato)))}
+                  className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-semibold dark:border-zinc-700"
+                >
+                  Copia
+                </button>
+              </span>
+            )}
+          </li>
+        ))}
+        {lista.length === 0 && <li className="py-3 text-center text-xs text-stone-500">Tutti hanno accettato 🎉</li>}
+      </ul>
     </div>
   )
 }
