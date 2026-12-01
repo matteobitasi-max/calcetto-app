@@ -14,6 +14,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import { TemaSera } from "@/components/tema-sera";
 import { SCRIPT_TEMA } from "@/lib/tema";
+import { IntroLogo, SCRIPT_INTRO } from "@/components/intro-logo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -52,8 +53,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* tema scuro di sera (o con il telefono in modalità scura), deciso prima di disegnare la pagina */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+        {/* animazione del logo all'apertura dell'app (una volta per apertura) */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_INTRO }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <IntroLogo />
         <TemaSera />
         {/* la lingua viene dal cookie: tutta l'app è dentro, così ogni testo sa in che lingua mostrarsi */}
         <Suspense>

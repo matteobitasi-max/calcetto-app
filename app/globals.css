@@ -207,3 +207,81 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .wrap-entra { animation: none; }
 }
+
+/* Animazione all'apertura dell'app (components/intro-logo.tsx): pallone → macchia di vernice → logo.
+   Visibile solo con data-intro su <html>, messo da SCRIPT_INTRO. */
+.intro-logo { display: none; }
+html[data-intro] .intro-logo {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, #008538 0 12.5vw, #0b9244 12.5vw 25vw);
+  animation: intro-sfuma 0.45s ease-in 2.15s forwards;
+}
+.intro-scena { position: relative; width: min(62vw, 260px); aspect-ratio: 1; }
+.intro-pallone {
+  position: absolute; left: 37%; top: 37%; width: 26%; height: 26%;
+  animation: intro-cade 0.95s linear both;
+}
+.intro-pallone-dentro { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.25)); animation: intro-schiaccia 0.95s linear both; }
+.intro-ombra {
+  position: absolute; left: 36%; top: 60%; width: 28%; height: 6%; border-radius: 50%;
+  background: rgb(0 0 0 / 0.25); filter: blur(3px);
+  animation: intro-ombra 0.95s linear both;
+}
+/* il pallone gira mentre cade */
+.intro-gira { transform-box: fill-box; transform-origin: center; animation: intro-gira 0.95s ease-out both; }
+@keyframes intro-gira { from { transform: rotate(-220deg); } to { transform: rotate(40deg); } }
+.intro-logo-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.intro-logo-svg * { transform-box: fill-box; transform-origin: center; }
+.intro-macchia { transform: scale(0); animation: intro-macchia 0.75s ease-out 0.85s both; }
+.intro-gocce { animation: intro-via 0.35s ease-in 1.35s both; }
+.intro-gocce circle { transform: scale(0); animation: intro-goccia 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.intro-c { opacity: 0; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.25)); animation: intro-c 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) 1.15s both; }
+
+@keyframes intro-cade {
+  0% { transform: translateY(-75vh); animation-timing-function: cubic-bezier(0.5, 0, 1, 1); }
+  34% { transform: translateY(0); animation-timing-function: cubic-bezier(0, 0, 0.5, 1); }
+  60% { transform: translateY(-22vh); animation-timing-function: cubic-bezier(0.5, 0, 1, 1); }
+  89%, 100% { transform: translateY(0); }
+}
+@keyframes intro-schiaccia {
+  0% { transform: scale(1, 1); }
+  28% { transform: scale(0.92, 1.1); }
+  34% { transform: scale(1.3, 0.72); }
+  42% { transform: scale(0.94, 1.06); }
+  52% { transform: scale(1, 1); }
+  82% { transform: scale(0.92, 1.1); opacity: 1; }
+  89% { transform: scale(1.6, 0.5); opacity: 1; }
+  100% { transform: scale(2.4, 0.08); opacity: 0; }
+}
+@keyframes intro-ombra {
+  0% { transform: scale(0.2); opacity: 0; }
+  34% { transform: scale(1); opacity: 1; }
+  60% { transform: scale(0.6); opacity: 0.6; }
+  89% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+@keyframes intro-macchia {
+  0% { transform: scale(0.1, 0.05); opacity: 0; }
+  4% { opacity: 1; }
+  22% { transform: scale(1.2, 1.05); }
+  38% { transform: scale(0.97); }
+  55% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.72); opacity: 0; }
+}
+@keyframes intro-goccia {
+  0% { transform: translate(0, 0) scale(0); }
+  100% { transform: translate(var(--gx), var(--gy)) scale(1); }
+}
+@keyframes intro-c {
+  0% { transform: scale(1.35); opacity: 0; }
+  60% { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes intro-via { to { opacity: 0; transform: scale(0.85); } }
+@keyframes intro-sfuma { to { opacity: 0; transform: scale(1.06); visibility: hidden; } }

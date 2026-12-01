@@ -40,7 +40,9 @@ const config: CapacitorConfig = {
       style: 'DEFAULT',
     },
     SplashScreen: {
-      launchShowDuration: 800,
+      // resta finché la pagina non c'è (la toglie components/intro-logo.tsx, sotto parte l'animazione del logo);
+      // al massimo 3 secondi, anche se il sito non risponde
+      launchShowDuration: 3000,
       backgroundColor: '#008538',
       showSpinner: false,
     },
