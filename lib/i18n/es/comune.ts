@@ -309,4 +309,5 @@ export const comune: Record<string, string> = {
   "Cerca per nome…": "Buscar por nombre…",
   "Nessun tesserato da aggiungere.": "No hay inscritos para añadir.",
   "senza gruppo": "sin grupo",
+  "Nessuna notifica per ora.": "Aún no hay notificaciones.",
 }

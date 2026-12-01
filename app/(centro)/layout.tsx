@@ -6,6 +6,7 @@ import { scegliModo } from '@/app/centro-actions'
 import { MenuCentro, MenuCentroBasso } from '@/components/menu-centro'
 import { NotificheToggle } from '@/components/notifiche-toggle'
 import { NotificheNativeListener } from '@/components/notifiche-native'
+import { Campanella } from '@/components/campanella'
 
 // Il gestionale del centro sportivo: testata con il nome del centro, il menu delle sezioni e il passaggio
 // alla versione giocatore. Pensato soprattutto per il computer, ma va anche sul telefono.
@@ -23,6 +24,9 @@ export default function CentroLayout({ children }: LayoutProps<'/'>) {
               ⚽ <span className="hidden sm:inline">Versione giocatore</span>
             </button>
           </form>
+          <Suspense>
+            <Campanella />
+          </Suspense>
           <UserButton />
         </div>
         <div className="mx-auto max-w-6xl px-4 pb-2 empty:hidden lg:px-6 max-lg:pb-0">

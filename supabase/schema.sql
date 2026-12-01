@@ -72,3 +72,20 @@ create index if not exists consensi_tesserati_tesserato on consensi_tesserati (t
 alter table tesserati enable row level security;
 alter table consensi_tesserati enable row level security;
 revoke all on tesserati, consensi_tesserati from anon, authenticated;
+
+-- ---------- Centro notifiche ----------
+-- Ogni notifica mandata dall'app resta qui per l'account che la riceve (anche senza notifiche push attive):
+-- la 🔔 in alto mostra le non lette. Si tengono 90 giorni.
+create table if not exists notifiche (
+  id bigserial primary key,
+  account text not null,
+  titolo text not null,
+  testo text not null,
+  url text not null,
+  tag text,
+  il timestamptz not null default now(),
+  letta timestamptz
+);
+create index if not exists notifiche_account on notifiche (account, il desc);
+alter table notifiche enable row level security;
+revoke all on notifiche from anon, authenticated;

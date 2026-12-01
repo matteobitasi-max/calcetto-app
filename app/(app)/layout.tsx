@@ -21,6 +21,7 @@ import { wrapDaProporre } from '@/lib/wrap'
 import { getMioCentro } from '@/lib/centro'
 import { sanity } from '@/lib/sanity'
 import { WrapInvito } from '@/components/wrap-invito'
+import { Campanella } from '@/components/campanella'
 
 
 export default async function AppLayout({ children }: LayoutProps<'/'>) {
@@ -128,6 +129,7 @@ async function LegaEUtente() {
           centriDaVerificare={titolare ? await sanity.fetch<number>(`count(*[_type == "centro" && coalesce(verifica, "in_attesa") == "in_attesa"])`).catch(() => 0) : 0}
         />
       </div>
+      <Campanella />
       <Link
         href="/profilo"
         title={t('Il mio profilo')}

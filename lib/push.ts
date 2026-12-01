@@ -6,6 +6,11 @@ import { inviaFcm } from './fcm'
 import type { CategoriaNotifica } from './roster'
 import { creaT, isLingua, type Lingua, type T } from './i18n'
 import { conLega } from './link-lega'
+import { registraNotifica } from './notifiche'
+
+// Ogni notifica resta anche nel centro notifiche di chi la riceve (lib/notifiche.ts): un errore lì non ferma l'invio.
+const ricorda = (account: string[], messaggio: Messaggio) => registraNotifica(account, messaggio).catch(() => undefined)
+const destinatari = (r: { a?: string; t?: string }[]) => r.map((x) => x.a ?? x.t).filter((x): x is string => !!x)
 
 webpush.setVapidDetails(
   process.env.VAPID_SUBJECT ?? 'mailto:organizzatore@example.com',
@@ -105,6 +110,11 @@ const nellaLega = (messaggio: Messaggio, legaId: string): Messaggio => {
 
 // A tutti i giocatori attivi della lega che non hanno spento questo tipo di notifica.
 export async function inviaATutti(legaId: string, payload: Messaggio, categoria?: CategoriaNotifica) {
+  const account = await sanity.fetch<{ a?: string; t?: string }[]>(
+    `*[_type == "player" && lega._ref == $legaId && attivo != false${vuole(categoria)}]{"a": clerkUserId, "t": tutore}`,
+    { legaId },
+  )
+  await ricorda(destinatari(account), nellaLega(payload, legaId))
   const subs = await sanity.fetch<Iscrizione[]>(
     `*[_type == "pushSubscription"
       && coalesce(clerkUserId, giocatore->clerkUserId) in (*[_type == "player" && lega._ref == $legaId && attivo != false${vuole(categoria)}].clerkUserId
@@ -126,16 +136,19 @@ export async function inviaAGiocatori(playerIds: string[], payload: Messaggio, c
       ]${subFields}`,
       { ids: playerIds },
     ),
-    sanity.fetch<{ legaId?: string }[]>(`*[_type == "player" && _id in $ids]{"legaId": lega._ref}`, { ids: playerIds }),
+    sanity.fetch<{ legaId?: string; a?: string; t?: string }[]>(`*[_type == "player" && _id in $ids${vuole(categoria)}]{"legaId": lega._ref, "a": clerkUserId, "t": tutore}`, { ids: playerIds }),
   ])
   // le schede sono sempre di una lega sola (quella della partita o del torneo): il link la porta con sé
   const leghe = [...new Set(schede.map((s) => s.legaId).filter((x): x is string => !!x))]
-  return invia(subs, leghe.length === 1 ? nellaLega(payload, leghe[0]) : payload)
+  const messaggio = leghe.length === 1 ? nellaLega(payload, leghe[0]) : payload
+  await ricorda(destinatari(schede), messaggio)
+  return invia(subs, messaggio)
 }
 
 // Ad alcuni account (per ID Clerk): es. i gestori di un centro sportivo, che non sono giocatori di una lega.
 export async function inviaAUtenti(utenti: string[], payload: Messaggio) {
   if (utenti.length === 0) return { inviate: 0, totali: 0 }
+  await ricorda(utenti, payload)
   const subs = await sanity.fetch<Iscrizione[]>(`*[_type == "pushSubscription" && clerkUserId in $utenti]${subFields}`, { utenti })
   return invia(subs, payload)
 }
