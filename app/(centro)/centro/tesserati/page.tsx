@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import { requireCentro, ALLENATORI_CLUB_GRATIS } from '@/lib/centro'
 import { appartenenze, eta, gruppiDelCentro, tesseratiDelCentro } from '@/lib/tesserati'
 import { baseUrl } from '@/lib/url'
-import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
+import { CARTACEO, haFile, statoCertificato, ultimiCertificati } from '@/lib/certificati'
 import { creaLinkIscrizione } from '@/app/tesserati-actions'
 import { ElencoIscritti, LavagnaTesserati, FormAllenatore, FormGruppo, FormTesserato, RigaAllenatore, CopiaLink, BottoneImporta, ElencoInviti } from '@/components/tesserati-centro'
 import { invitiDelCentro } from '@/lib/inviti-tesserati'
@@ -57,7 +57,9 @@ async function Tesserati() {
     certificato: {
       stato: statoCertificato(certificati.get(t.id)),
       scadenza: certificati.get(t.id)?.scadenza,
-      id: certificati.get(t.id)?.id,
+      // il file solo se c'è (non per quelli spuntati a mano)
+      id: haFile(certificati.get(t.id)) ? certificati.get(t.id)?.id : undefined,
+      aMano: certificati.get(t.id)?.tipoFile === CARTACEO,
     },
     dataNascita: t.dataNascita,
     email: t.email,
@@ -78,6 +80,14 @@ async function Tesserati() {
         </div>
         <div className="flex flex-wrap gap-2">
           <BottoneImporta />
+          <a
+            href="/api/export-tesserati"
+            download
+            className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-900"
+            title="Scarica in Excel l'elenco dei tesserati con certificato, pagamenti e stato"
+          >
+            ⬇ Scarica elenco
+          </a>
           <a href="/centro/quote" className="rounded-xl bg-stone-900 px-4 py-2 text-sm font-bold text-white dark:bg-white dark:text-zinc-900">
             💶 Quote e pagamenti
           </a>

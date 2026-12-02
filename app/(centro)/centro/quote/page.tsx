@@ -3,8 +3,8 @@ import { Suspense } from 'react'
 import { requireCentro } from '@/lib/centro'
 import { gruppiDelCentro, tesseratiDelCentro, appartenenze } from '@/lib/tesserati'
 import { addebitiDelCentro, aggiornaStatoStripe, euro, quoteDelCentro, ricevuteDel, stripeConfigurato } from '@/lib/pagamenti-tesserati'
-import { apriPannelloStripe, collegaStripe, togliQuota } from '@/app/pagamenti-tesserati-actions'
-import { ElencoAddebiti, FormQuota, FormRichiesta } from '@/components/quote-centro'
+import { apriPannelloStripe, collegaStripe } from '@/app/pagamenti-tesserati-actions'
+import { ElencoAddebiti, FormQuota, FormRichiesta, RigaQuota } from '@/components/quote-centro'
 
 // Gestionale › Quote: i pagamenti dei tesserati. In alto il collegamento a Stripe (i soldi vanno al centro),
 // poi le quote (di un gruppo o di tutti, una volta o ogni mese), le richieste di pagamento, chi deve ancora
@@ -46,6 +46,14 @@ async function Quote({ searchParams }: { searchParams: PageProps<'/centro/quote'
             </Link>
           </p>
         </div>
+        <a
+          href="/api/export-quote"
+          download
+          className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-900"
+          title="Scarica in Excel chi ha saldato e chi no, con il riepilogo per quota"
+        >
+          ⬇ Scarica Excel
+        </a>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -100,20 +108,15 @@ async function Quote({ searchParams }: { searchParams: PageProps<'/centro/quote'
               {quote
                 .filter((q) => q.attiva)
                 .map((q) => (
-                  <li key={q.id} className="flex items-center gap-2 py-2">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{q.nome}</span>
-                      <span className="block text-xs text-stone-500">
-                        {euro(q.importo)} {q.ricorrenza === 'mensile' ? `al mese (entro il ${q.giorno})` : `entro il ${q.scadenza?.split('-').reverse().join('/')}`} ·{' '}
-                        {q.gruppo ? (nomeGruppo.get(q.gruppo) ?? 'gruppo') : 'tutti i tesserati'}
-                      </span>
-                    </span>
-                    <form action={togliQuota.bind(null, q.id)}>
-                      <button type="submit" className="rounded px-1.5 text-xs text-stone-400 hover:bg-stone-100 dark:hover:bg-zinc-800" title="Togli la quota (le rate non pagate si annullano)">
-                        ✕
-                      </button>
-                    </form>
-                  </li>
+                  <RigaQuota
+                    key={q.id}
+                    q={{ id: q.id, nome: q.nome, importo: q.importo, ricorrenza: q.ricorrenza, scadenza: q.scadenza, giorno: q.giorno, dal: q.dal, al: q.al }}
+                    destinatari={q.gruppo ? (nomeGruppo.get(q.gruppo) ?? 'gruppo') : 'tutti i tesserati'}
+                    conti={{
+                      saldati: addebiti.filter((a) => a.quota === q.id && a.stato === 'pagato').length,
+                      nonSaldati: addebiti.filter((a) => a.quota === q.id && a.stato !== 'pagato').length,
+                    }}
+                  />
                 ))}
             </ul>
           )}

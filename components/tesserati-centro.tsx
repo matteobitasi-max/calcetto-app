@@ -13,6 +13,8 @@ import {
   togliAllenatore,
   importaTesserati,
   segnaSollecitato,
+  spuntaCertificato,
+  togliSpuntaCertificato,
   type EsitoImportTesserati,
   type RigaTesserato,
 } from '@/app/tesserati-actions'
@@ -33,6 +35,7 @@ type TesseratoLavagna = {
     stato: 'valido' | 'in_scadenza' | 'scaduto' | 'mancante'
     scadenza?: string
     id?: string
+    aMano?: boolean
   }
   dataNascita?: string | null
   email?: string | null
@@ -65,12 +68,118 @@ type GruppoLavagna = {
 
 const DA_ASSEGNARE = '__da-assegnare'
 
+// La spunta del certificato medico: il centro segna a mano chi lo ha consegnato in segreteria (tipo e scadenza,
+// di base tra un anno) o toglie la spunta messa a mano. Un certificato caricato con il file non si toglie da qui.
+const traUnAnno = () => {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() + 1)
+  return d.toISOString().slice(0, 10)
+}
+function SpuntaCertificato({ t, conTesto = false }: { t: TesseratoLavagna; conTesto?: boolean }) {
+  const [aperta, setAperta] = useState(false)
+  const [errore, setErrore] = useState<string | null>(null)
+  const [inCorso, avvia] = useTransition()
+  const finestra = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (aperta) finestra.current?.showModal()
+  }, [aperta])
+  const ok = t.certificato.stato === 'valido' || t.certificato.stato === 'in_scadenza'
+  const scade = t.certificato.scadenza?.split('-').reverse().join('/')
+  const testo = ok ? `Certificato al ${scade}` : t.certificato.stato === 'scaduto' ? 'Certificato scaduto' : 'Certificato assente'
+  const salva = (fd: FormData) =>
+    avvia(async () => {
+      setErrore(null)
+      const r = await spuntaCertificato(t.id, String(fd.get('tipo')) as 'agonistico' | 'non_agonistico', String(fd.get('scadenza')))
+      if (r?.error) setErrore(r.error)
+      else finestra.current?.close()
+    })
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAperta(true)}
+        title={ok ? `Certificato medico valido fino al ${scade}${t.certificato.aMano ? ' (consegnato in segreteria)' : ''}` : 'Spunta se ha consegnato il certificato'}
+        className={`flex shrink-0 items-center gap-1.5 rounded-md text-xs font-semibold hover:opacity-80 ${ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+      >
+        <span aria-hidden className={`flex h-4 w-4 items-center justify-center rounded border-2 text-[10px] leading-none ${ok ? 'border-green-600 bg-green-600 text-white' : 'border-red-500'}`}>
+          {ok ? '✓' : ''}
+        </span>
+        <span className={conTesto ? '' : 'hidden sm:inline'}>{testo}</span>
+      </button>
+      {aperta && (
+        <dialog
+          ref={finestra}
+          onClose={() => setAperta(false)}
+          onClick={(e) => e.target === finestra.current && finestra.current?.close()}
+          className="m-auto w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-stone-900 backdrop:bg-black/50 dark:bg-zinc-900 dark:text-zinc-100"
+        >
+          <form action={salva} className="space-y-3 p-5">
+            <div>
+              <h2 className="font-bold">Certificato medico</h2>
+              <p className="text-sm text-stone-500">{t.nome}</p>
+            </div>
+            {ok && (
+              <p className="rounded-xl bg-green-50 p-2.5 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
+                ✓ Valido fino al {scade}
+                {t.certificato.aMano ? ' · consegnato in segreteria' : ' · caricato con il file'}
+              </p>
+            )}
+            <p className="text-sm text-stone-600 dark:text-zinc-300">{ok ? 'Ne ha consegnato uno nuovo? Aggiorna la scadenza:' : 'Spunta se lo ha consegnato in segreteria:'}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-0.5 text-xs text-stone-500">
+                Tipo
+                <select name="tipo" defaultValue="non_agonistico" className={input}>
+                  <option value="non_agonistico">Non agonistico</option>
+                  <option value="agonistico">Agonistico</option>
+                </select>
+              </label>
+              <label className="space-y-0.5 text-xs text-stone-500">
+                Valido fino al
+                <input name="scadenza" type="date" required defaultValue={traUnAnno()} className={input} />
+              </label>
+            </div>
+            {errore && <p className="text-xs font-semibold text-red-600">{errore}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="submit" disabled={inCorso} className={bottone}>
+                {inCorso ? 'Salvo…' : '✓ Consegnato'}
+              </button>
+              <button type="button" onClick={() => finestra.current?.close()} className="rounded-xl px-3 py-2 text-sm font-semibold text-stone-600 hover:bg-stone-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
+                Annulla
+              </button>
+              {t.certificato.aMano && (
+                <button
+                  type="button"
+                  disabled={inCorso}
+                  onClick={() =>
+                    confirm('Togliere la spunta del certificato consegnato a mano?') &&
+                    avvia(async () => {
+                      await togliSpuntaCertificato(t.id)
+                      finestra.current?.close()
+                    })
+                  }
+                  className="ml-auto rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                >
+                  Togli la spunta
+                </button>
+              )}
+            </div>
+          </form>
+        </dialog>
+      )}
+    </>
+  )
+}
+
 // Tutti gli iscritti in un riquadro che scorre: nome, età, gruppi, certificato; cerca e filtra per gruppo.
 export function ElencoIscritti({ tesserati, gruppi }: { tesserati: TesseratoLavagna[]; gruppi: { id: string; nome: string }[] }) {
   const [cerca, setCerca] = useState('')
   // i gruppi scelti nel filtro (anche più di uno; DA_ASSEGNARE = chi non ha gruppo); vuoto = tutti
   const [scelti, setScelti] = useState<string[]>([])
   const [aperto, setAperto] = useState(false)
+  // la scheda del tesserato, aperta toccando il nome
+  const [scheda, setScheda] = useState<string | null>(null)
+  const [, avviaScheda] = useTransition()
+  const aperta = tesserati.find((t) => t.id === scheda)
   const filtro = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!aperto) return
@@ -139,30 +248,19 @@ export function ElencoIscritti({ tesserati, gruppi }: { tesserati: TesseratoLava
       ) : (
         <ul className="-mx-1 max-h-[60vh] flex-1 divide-y divide-stone-100 overflow-y-auto overscroll-contain px-1 lg:max-h-none dark:divide-zinc-800">
           {lista.map((t) => {
-            const ok = t.certificato.stato === 'valido' || t.certificato.stato === 'in_scadenza'
-            const scade = t.certificato.scadenza?.split('-').reverse().join('/')
             return (
               <li key={t.id} className="flex items-center gap-3 py-1.5 text-sm">
                 <span className="min-w-0 flex-1 truncate">
-                  <span className="font-semibold">{t.nome}</span>
+                  <button type="button" onClick={() => setScheda(t.id)} className="font-semibold hover:text-orange-700 hover:underline dark:hover:text-orange-400">
+                    {t.nome}
+                  </button>
                   {t.eta != null && <span className="text-stone-500"> · {t.eta}</span>}
                   <span className="ml-2 text-xs text-stone-500">
                     {t.gruppi.length ? t.gruppi.map((g) => nome.get(g) ?? 'gruppo').join(', ') : <span className="text-amber-700 dark:text-amber-400">Da assegnare</span>}
                   </span>
                 </span>
-                {/* certificato medico: spuntato (verde) se c'è ed è valido, vuoto (rosso) se manca o è scaduto */}
-                <span
-                  className={`flex shrink-0 items-center gap-1.5 text-xs font-semibold ${ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-                  title={ok ? `Certificato medico valido fino al ${scade}` : t.certificato.stato === 'scaduto' ? `Certificato medico scaduto il ${scade}` : 'Certificato medico assente'}
-                >
-                  <span
-                    aria-hidden
-                    className={`flex h-4 w-4 items-center justify-center rounded border-2 text-[10px] leading-none ${ok ? 'border-green-600 bg-green-600 text-white' : 'border-red-500'}`}
-                  >
-                    {ok ? '✓' : ''}
-                  </span>
-                  <span className="hidden sm:inline">{ok ? `Certificato al ${scade}` : t.certificato.stato === 'scaduto' ? 'Certificato scaduto' : 'Certificato assente'}</span>
-                </span>
+                {/* certificato medico: spuntato (verde) se c'è ed è valido, vuoto (rosso) se manca o è scaduto; si spunta a mano */}
+                <SpuntaCertificato t={t} />
                 {/* il file caricato: si apre e si stampa (o si salva in PDF) */}
                 <span className="w-5 shrink-0 text-center">
                   {t.certificato.id && (
@@ -175,6 +273,20 @@ export function ElencoIscritti({ tesserati, gruppi }: { tesserati: TesseratoLava
             )
           })}
         </ul>
+      )}
+      {aperta && (
+        <SchedaTesserato
+          t={aperta}
+          gruppi={gruppi}
+          chiudi={() => setScheda(null)}
+          aggiungi={(g) => avviaScheda(() => spostaTesserato(aperta.id, null, g))}
+          togli={(g) => avviaScheda(() => spostaTesserato(aperta.id, g, null))}
+          elimina={() => {
+            if (!confirm(`Eliminare ${aperta.nome} dai tesserati? Esce da tutti i gruppi.`)) return
+            setScheda(null)
+            avviaScheda(() => eliminaTesseratoCentro(aperta.id, aperta.gruppi))
+          }}
+        />
       )}
     </section>
   )
@@ -366,7 +478,7 @@ function SchedaTesserato({
   elimina,
 }: {
   t: TesseratoLavagna
-  gruppi: GruppoLavagna[]
+  gruppi: { id: string; nome: string }[]
   chiudi: () => void
   aggiungi: (g: string) => void
   togli: (g: string) => void
@@ -383,7 +495,6 @@ function SchedaTesserato({
     .join('')
     .toUpperCase()
   const nascita = t.dataNascita ? t.dataNascita.split('-').reverse().join('/') : null
-  const scade = t.certificato.scadenza?.split('-').reverse().join('/')
   const p = t.pagamenti
   const altri = gruppi.filter((g) => !t.gruppi.includes(g.id))
   const riga = 'flex items-center justify-between gap-3 py-2 text-sm'
@@ -447,9 +558,7 @@ function SchedaTesserato({
           <div className={riga}>
             <span className="font-semibold">Certificato medico</span>
             <span className="flex items-center gap-2">
-              <span className={`text-xs font-semibold ${certificatoOk(t) ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                {certificatoOk(t) ? `✓ valido al ${scade}` : t.certificato.stato === 'scaduto' ? `scaduto il ${scade}` : 'assente'}
-              </span>
+              <SpuntaCertificato t={t} conTesto />
               {t.certificato.id && (
                 <a href={`/api/certificato/${t.certificato.id}?stampa=1`} target="_blank" rel="noopener" title="Apri e stampa il certificato">
                   📎

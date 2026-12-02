@@ -403,4 +403,5 @@ export const comune: Record<string, string> = {
   "Prenotazioni": "Reservas",
   "Tesserati e quote": "Socios y cuotas",
   "Nessuna notifica con questo filtro.": "No hay notificaciones con este filtro.",
+  "consegnato in segreteria": "entregado en secretaría",
 }

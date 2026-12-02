@@ -425,4 +425,5 @@ export const comune: Record<string, string> = {
   "Prenotazioni": "Bookings",
   "Tesserati e quote": "Members and fees",
   "Nessuna notifica con questo filtro.": "No notifications with this filter.",
+  "consegnato in segreteria": "handed in at the office",
 }

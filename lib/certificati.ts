@@ -58,6 +58,22 @@ export async function salvaCertificato(c: { tesserato: string; tipo: TipoCertifi
   return id
 }
 
+// Certificato consegnato in segreteria (cartaceo): il centro lo spunta a mano con tipo e scadenza, senza file.
+export const CARTACEO = 'cartaceo'
+export const haFile = (c: Pick<Certificato, 'tipoFile'> | null | undefined) => !!c && c.tipoFile !== CARTACEO
+
+export async function segnaCertificatoAMano(c: { tesserato: string; tipo: TipoCertificato; scadenza: string; segnatoDa: string }) {
+  const id = randomUUID()
+  await sql()`insert into certificati (id, tesserato, tipo, scadenza, file, tipo_file, caricato_da)
+    values (${id}, ${c.tesserato}, ${c.tipo}, ${c.scadenza}, '', ${CARTACEO}, ${c.segnatoDa})`
+  return id
+}
+
+// Toglie la spunta: cancella i certificati segnati a mano di quel tesserato (quelli con il file restano).
+export async function togliCertificatoAMano(tesserato: string) {
+  await sql()`delete from certificati where tesserato = ${tesserato} and tipo_file = ${CARTACEO}`
+}
+
 // I certificati (gli ultimi di ogni tesserato) che scadono entro il preavviso, o già scaduti, non ancora avvisati oggi.
 export async function certificatiDaAvvisare() {
   const righe = await sql()<(Riga & { centro: string; nome: string; tutore: string | null; account: string | null })[]>`

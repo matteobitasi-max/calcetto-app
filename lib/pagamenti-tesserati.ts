@@ -135,6 +135,36 @@ export async function disattivaQuota(centro: string, id: string) {
   await sql()`update addebiti set stato = 'annullato' where quota = ${id} and centro = ${centro} and stato = 'da_pagare'`
 }
 
+// Modifica una quota: nome, importo, scadenza (una volta) o giorno e periodo (ogni mese). Cambiano solo le rate
+// non ancora pagate (importo, descrizione, scadenza); quelle pagate o in arrivo restano come sono. Le rate mensili
+// fuori dal nuovo periodo (dal/al) e non pagate si annullano. Gruppo e ricorrenza non si cambiano: si fa una nuova quota.
+export async function modificaQuota(
+  centro: string,
+  id: string,
+  m: { nome: string; importo: number; scadenza: string | null; giorno: number | null; dal: string | null; al: string | null },
+) {
+  const s = sql()
+  await s.begin(async (tx) => {
+    const [q] = await tx<{ ricorrenza: 'unica' | 'mensile' }[]>`select ricorrenza from quote where id = ${id} and centro = ${centro} and attiva for update`
+    if (!q) throw new Error('Quota non trovata')
+    if (q.ricorrenza === 'unica') {
+      await tx`update quote set nome = ${m.nome}, importo = ${m.importo}, scadenza = ${m.scadenza} where id = ${id}`
+      await tx`update addebiti set importo = ${m.importo}, descrizione = ${m.nome}, scadenza = ${m.scadenza}
+        where quota = ${id} and centro = ${centro} and stato = 'da_pagare'`
+      return
+    }
+    await tx`update quote set nome = ${m.nome}, importo = ${m.importo}, giorno = ${m.giorno}, dal = ${m.dal}, al = ${m.al} where id = ${id}`
+    // "Retta mensile · novembre 2026" → "<nuovo nome> · novembre 2026"; scadenza = il nuovo giorno del suo mese
+    await tx`update addebiti set importo = ${m.importo},
+        descrizione = ${m.nome} || coalesce(substring(descrizione from ' · .*$'), ''),
+        scadenza = to_date(periodo || '-' || lpad(${String(m.giorno ?? 10)}, 2, '0'), 'YYYY-MM-DD')
+      where quota = ${id} and centro = ${centro} and stato = 'da_pagare' and periodo ~ '^[0-9]{4}-[0-9]{2}$'`
+    if (m.dal) await tx`update addebiti set stato = 'annullato' where quota = ${id} and centro = ${centro} and stato = 'da_pagare' and periodo < ${m.dal.slice(0, 7)}`
+    if (m.al) await tx`update addebiti set stato = 'annullato' where quota = ${id} and centro = ${centro} and stato = 'da_pagare' and periodo > ${m.al.slice(0, 7)}`
+  })
+  await allineaAddebiti(centro)
+}
+
 // I tesserati di un gruppo (o di tutto il centro, se gruppo è null).
 async function membri(centro: string, gruppo: string | null) {
   if (gruppo) return [...new Set(await sanity.fetch<string[]>(`*[_type == "player" && lega._ref == $g && attivo != false && defined(tesserato)].tesserato`, { g: gruppo }))]

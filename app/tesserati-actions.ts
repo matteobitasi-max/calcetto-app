@@ -10,7 +10,7 @@ import { utenteDaEmail } from '@/lib/centro-app'
 import { regalaClub, togliClubRegalato } from '@/lib/abbonamenti'
 import { inviaAUtenti } from '@/lib/push'
 import { creaTesserato, eliminaTesserato, eta, mettiInGruppo, registraConsenso, tesserato, tesseratiDelCentro, togliDaGruppo } from '@/lib/tesserati'
-import { MAX_BYTE, TIPI_FILE, salvaCertificato, type TipoCertificato } from '@/lib/certificati'
+import { MAX_BYTE, TIPI_FILE, salvaCertificato, segnaCertificatoAMano, togliCertificatoAMano, type TipoCertificato } from '@/lib/certificati'
 import { allineaAddebiti } from '@/lib/pagamenti-tesserati'
 import { accettaInvito, creaInvito, invitoFiglio, leggiInvito, segnaSollecitoInvito } from '@/lib/inviti-tesserati'
 import { baseUrl } from '@/lib/url'
@@ -309,6 +309,27 @@ export async function caricaCertificato(tesseratoId: string, _prev: FormState, f
   revalidatePath('/tesserati')
   revalidatePath('/centro/tesserati')
   return { ok: true }
+}
+
+// Il centro spunta a mano chi ha consegnato il certificato in segreteria (tipo e scadenza, senza file), o toglie la spunta.
+export async function spuntaCertificato(tesseratoId: string, tipo: TipoCertificato, scadenza: string): Promise<FormState> {
+  const centro = await requireCentro()
+  const utente = await getUtente()
+  const t = await tesseratoDelCentro(centro, tesseratoId)
+  if (tipo !== 'agonistico' && tipo !== 'non_agonistico') return { error: 'Scegli il tipo di certificato.' }
+  if (!GIORNO.test(scadenza)) return { error: 'Scrivi la data di scadenza del certificato.' }
+  await segnaCertificatoAMano({ tesserato: t.id, tipo, scadenza, segnatoDa: utente!.id })
+  revalidatePath('/tesserati')
+  revalidatePath('/centro/tesserati')
+  return { ok: true }
+}
+
+export async function togliSpuntaCertificato(tesseratoId: string) {
+  const centro = await requireCentro()
+  const t = await tesseratoDelCentro(centro, tesseratoId)
+  await togliCertificatoAMano(t.id)
+  revalidatePath('/tesserati')
+  revalidatePath('/centro/tesserati')
 }
 
 // ---------- Import da Excel / CSV ----------

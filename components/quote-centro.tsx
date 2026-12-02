@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react'
-import { mandaSollecito, nuovaQuota, nuovaRichiesta, preparaSollecito, segnaPagato, sollecitaMancanti, type Sollecito } from '@/app/pagamenti-tesserati-actions'
+import { cambiaQuota, togliQuota, mandaSollecito, nuovaQuota, nuovaRichiesta, preparaSollecito, segnaPagato, sollecitaMancanti, type Sollecito } from '@/app/pagamenti-tesserati-actions'
 
 // Gestionale › Quote, la parte interattiva: nuove quote e richieste, l'elenco di chi deve pagare (filtri,
 // segna pagato a mano, sollecita chi manca).
@@ -72,6 +72,100 @@ export function FormQuota({ gruppi }: { gruppi: { id: string; nome: string }[] }
       </button>
       <Messaggio stato={stato} />
     </form>
+  )
+}
+
+type QuotaRiga = { id: string; nome: string; importo: number; ricorrenza: 'unica' | 'mensile'; scadenza: string | null; giorno: number | null; dal: string | null; al: string | null }
+
+// Una quota nell'elenco: ✎ per modificarla (nome, importo, scadenza o giorno e periodo), ✕ per toglierla.
+export function RigaQuota({ q, destinatari, conti }: { q: QuotaRiga; destinatari: string; conti?: { saldati: number; nonSaldati: number } }) {
+  const [modifica, setModifica] = useState(false)
+  // salvata: si torna alla riga (con il messaggio di conferma)
+  const [stato, invia, inCorso] = useActionState(async (prima: Esito, fd: FormData) => {
+    const esito = await cambiaQuota(q.id, prima, fd)
+    if (esito?.ok) setModifica(false)
+    return esito
+  }, undefined)
+  const mensile = q.ricorrenza === 'mensile'
+  if (!modifica)
+    return (
+      <li className="flex items-center gap-2 py-2">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{q.nome}</span>
+          <span className="block text-xs text-stone-500">
+            {euro(q.importo)} {mensile ? `al mese (entro il ${q.giorno})` : `entro il ${q.scadenza ? data(q.scadenza) : '—'}`} · {destinatari}
+          </span>
+          {conti && conti.saldati + conti.nonSaldati > 0 && (
+            <span className="mt-0.5 flex gap-2 text-xs font-semibold">
+              <span className="text-green-700 dark:text-green-400">✓ {conti.saldati} saldati</span>
+              {conti.nonSaldati > 0 && <span className="text-red-600 dark:text-red-400">{conti.nonSaldati} non saldati</span>}
+            </span>
+          )}
+          {stato?.ok && <span className="block text-xs font-semibold text-green-700">✅ {stato.ok}</span>}
+        </span>
+        <button type="button" onClick={() => setModifica(true)} title="Modifica la quota" className="rounded px-1.5 text-xs font-semibold text-orange-700 hover:bg-stone-100 dark:text-orange-400 dark:hover:bg-zinc-800">
+          ✎ Modifica
+        </button>
+        <form action={togliQuota.bind(null, q.id)}>
+          <button
+            type="submit"
+            onClick={(e) => !confirm(`Togliere la quota “${q.nome}”? Le rate non pagate si annullano.`) && e.preventDefault()}
+            className="rounded px-1.5 text-xs text-stone-400 hover:bg-stone-100 dark:hover:bg-zinc-800"
+            title="Togli la quota (le rate non pagate si annullano)"
+          >
+            ✕
+          </button>
+        </form>
+      </li>
+    )
+  return (
+    <li className="py-2">
+      <form action={invia} className="space-y-2 rounded-xl border border-orange-300 bg-orange-50/50 p-3 dark:border-orange-900 dark:bg-orange-950/20">
+        <input type="hidden" name="ricorrenza" value={q.ricorrenza} />
+        <div className="grid grid-cols-2 gap-2">
+          <input name="nome" required defaultValue={q.nome} placeholder="Nome" className={`${input} col-span-2`} />
+          <label className="space-y-0.5 text-xs text-stone-500">
+            Importo €
+            <input name="importo" required inputMode="decimal" defaultValue={(q.importo / 100).toFixed(2).replace('.', ',')} className={input} />
+          </label>
+          {mensile ? (
+            <label className="space-y-0.5 text-xs text-stone-500">
+              Scade il giorno
+              <input name="giorno" type="number" min={1} max={28} defaultValue={q.giorno ?? 10} className={input} />
+            </label>
+          ) : (
+            <label className="space-y-0.5 text-xs text-stone-500">
+              Scadenza
+              <input name="scadenza" type="date" required defaultValue={q.scadenza ?? ''} className={input} />
+            </label>
+          )}
+          {mensile && (
+            <>
+              <label className="space-y-0.5 text-xs text-stone-500">
+                Dal (facoltativo)
+                <input name="dal" type="date" defaultValue={q.dal ?? ''} className={input} />
+              </label>
+              <label className="space-y-0.5 text-xs text-stone-500">
+                Al (facoltativo)
+                <input name="al" type="date" defaultValue={q.al ?? ''} className={input} />
+              </label>
+            </>
+          )}
+        </div>
+        <p className="text-xs text-stone-500">
+          {destinatari} · {mensile ? 'ogni mese' : 'una volta'}. Cambiano solo le rate non ancora pagate; quelle pagate restano come sono.
+        </p>
+        <div className="flex items-center gap-2">
+          <button type="submit" disabled={inCorso} className={bottone}>
+            {inCorso ? 'Salvo…' : 'Salva'}
+          </button>
+          <button type="button" onClick={() => setModifica(false)} className="rounded-xl px-3 py-2 text-sm font-semibold text-stone-600 hover:bg-stone-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
+            Annulla
+          </button>
+          <Messaggio stato={stato} />
+        </div>
+      </form>
+    </li>
   )
 }
 
@@ -263,10 +357,10 @@ export function ElencoAddebiti({ addebiti, gruppi }: { addebiti: Riga[]; gruppi:
         <div className="flex rounded-xl border border-stone-300 p-0.5 text-xs font-semibold dark:border-zinc-700">
           {(
             [
-              ['mancano', 'Da pagare'],
+              ['mancano', 'Non saldati'],
               ['scaduti', 'Scaduti'],
               ['in_attesa', 'In attesa'],
-              ['pagati', 'Pagati'],
+              ['pagati', 'Saldati'],
               ['tutti', 'Tutti'],
             ] as const
           ).map(([k, l]) => (
@@ -292,7 +386,21 @@ export function ElencoAddebiti({ addebiti, gruppi }: { addebiti: Riga[]; gruppi:
           {lista.slice(0, 400).map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{a.nome}</span>
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-semibold">{a.nome}</span>
+                  {/* saldato o no, a colpo d'occhio */}
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-px text-[10px] font-bold uppercase tracking-wide ${
+                      a.stato === 'pagato'
+                        ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300'
+                        : a.stato === 'in_attesa'
+                          ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+                          : 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                    }`}
+                  >
+                    {a.stato === 'pagato' ? 'Saldato' : a.stato === 'in_attesa' ? 'In arrivo' : 'Non saldato'}
+                  </span>
+                </span>
                 <span className="block truncate text-xs text-stone-500">
                   {a.descrizione}
                   {a.gruppi.filter(Boolean).length > 0 && ` · ${a.gruppi.filter(Boolean).join(', ')}`}

@@ -21,6 +21,7 @@ import {
   disattivaQuota,
   linkCollegaStripe,
   linkPannelloStripe,
+  modificaQuota,
   segnaPagatoAMano,
   sollecita,
   type MetodoManuale,
@@ -93,6 +94,37 @@ export async function nuovaQuota(_prev: EsitoPagamenti, fd: FormData): Promise<E
   })
   aggiorna()
   return { ok: 'Quota creata: chi è nel gruppo la trova da pagare nell’app.' }
+}
+
+// Modifica di una quota (nome, importo, scadenza o giorno e periodo): cambiano solo le rate non ancora pagate.
+export async function cambiaQuota(id: string, _prev: EsitoPagamenti, fd: FormData): Promise<EsitoPagamenti> {
+  const centro = await requireCentro()
+  const nome = str(fd, 'nome').slice(0, 60)
+  const importo = centesimi(str(fd, 'importo'))
+  const mensile = str(fd, 'ricorrenza') === 'mensile'
+  if (nome.length < 2) return { error: 'Scrivi il nome della quota.' }
+  if (!importo) return { error: 'Scrivi l’importo in euro.' }
+  const scadenza = str(fd, 'scadenza')
+  const giorno = Number(str(fd, 'giorno')) || 10
+  const dal = str(fd, 'dal')
+  const al = str(fd, 'al')
+  if (!mensile && !GIORNO.test(scadenza)) return { error: 'Scegli la scadenza.' }
+  if (mensile && (giorno < 1 || giorno > 28)) return { error: 'Il giorno di scadenza va da 1 a 28.' }
+  if (mensile && GIORNO.test(dal) && GIORNO.test(al) && al < dal) return { error: 'La data “al” viene prima di “dal”.' }
+  try {
+    await modificaQuota(centro._id, id, {
+      nome,
+      importo,
+      scadenza: mensile ? null : scadenza,
+      giorno: mensile ? giorno : null,
+      dal: mensile && GIORNO.test(dal) ? dal : null,
+      al: mensile && GIORNO.test(al) ? al : null,
+    })
+  } catch {
+    return { error: 'Quota non trovata.' }
+  }
+  aggiorna()
+  return { ok: 'Quota aggiornata: cambiano solo le rate non ancora pagate.' }
 }
 
 export async function togliQuota(id: string) {

@@ -5,7 +5,7 @@ import { sanity } from '@/lib/sanity'
 import { eta, mieiTesserati } from '@/lib/tesserati'
 import { Card } from '@/components/ui'
 import { CertificatoForm } from '@/components/certificato-form'
-import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
+import { haFile, statoCertificato, ultimiCertificati } from '@/lib/certificati'
 import { addebitiDi, bachecaDi, euro, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
 import { paga } from '@/app/pagamenti-tesserati-actions'
 import { SubmitButton } from '@/components/submit-button'
@@ -83,7 +83,8 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                               : s === 'in_scadenza'
                                 ? tr('Certificato in scadenza il {data}', { data: scade })
                                 : tr('Certificato valido fino al {data}', { data: scade })}
-                          {c && (
+                          {c && !haFile(c) && <span className="ml-2 font-normal text-zinc-500">({tr('consegnato in segreteria')})</span>}
+                          {haFile(c) && c && (
                             <a href={`/api/certificato/${c.id}`} target="_blank" className="ml-2 font-normal text-zinc-500 underline">
                               {tr('vedi')}
                             </a>
