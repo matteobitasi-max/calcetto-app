@@ -404,6 +404,8 @@ export const comune: Record<string, string> = {
   "Tesserati e quote": "Socios y cuotas",
   "Nessuna notifica con questo filtro.": "No hay notificaciones con este filtro.",
   "consegnato in segreteria": "entregado en secretaría",
+  "Quote, certificati e iscrizioni": "Cuotas, certificados e inscripciones",
+  "Non sono ancora in un gruppo.": "Todavía no están en un grupo.",
   "costo del servizio": "gastos de gestión",
   "valido fino al": "válido hasta el",
   "letto e verificato": "leído y verificado",

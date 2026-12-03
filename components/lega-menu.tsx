@@ -51,6 +51,8 @@ export function LegaMenu({
   ospite = false,
   centro,
   centriDaVerificare,
+  figli = [],
+  tesserati = false,
 }: {
   corrente: LegaVoce
   altre: LegaVoce[]
@@ -61,9 +63,21 @@ export function LegaMenu({
   centro?: string
   /** Titolare: quanti centri sportivi aspettano la verifica. */
   centriDaVerificare?: number
+  /** I gruppi dei miei figli (tesserati di un centro): si vedono da "I miei tesserati", non tra le mie leghe. */
+  figli?: LegaVoce[]
+  /** Ho dei tesserati (figli o io stesso) in un centro sportivo: mostra "I miei tesserati". */
+  tesserati?: boolean
 }) {
   const t = useT()
-  const [open, setOpen] = useState(false)
+  const [open, setOpenStato] = useState(false)
+  // "leghe": il menu di sempre; "figli": solo i gruppi dei miei figli (da "I miei tesserati")
+  const [vista, setVista] = useState<'leghe' | 'figli'>('leghe')
+  const setOpen = (v: boolean | ((o: boolean) => boolean)) =>
+    setOpenStato((o) => {
+      const nuovo = typeof v === 'function' ? v(o) : v
+      if (!nuovo) setVista('leghe')
+      return nuovo
+    })
   const [pending, startTransition] = useTransition()
   const box = useRef<HTMLDivElement>(null)
 
@@ -103,7 +117,38 @@ export function LegaMenu({
         </span>
       )}
 
-      {open && (
+      {open && vista === 'figli' && (
+        <div role="menu" className="absolute left-0 z-30 mt-1 w-72 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+          <button type="button" onClick={() => setVista('leghe')} className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            ‹ {t('Indietro')}
+          </button>
+          <p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">🎽 {t('I miei tesserati')}</p>
+          {figli.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-zinc-500">{t('Non sono ancora in un gruppo.')}</p>
+          ) : (
+            figli.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                role="menuitem"
+                className={`${voce} ${l.id === corrente.id ? 'bg-zinc-100 font-semibold dark:bg-zinc-800' : ''}`}
+                onClick={() => {
+                  setOpen(false)
+                  if (l.id !== corrente.id) startTransition(() => scegliLega(l.id))
+                }}
+              >
+                <Stemma lega={l} size={24} />
+                <span className="min-w-0 flex-1 truncate">{l.nome}</span>
+              </button>
+            ))
+          )}
+          <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
+          <Link href="/tesserati" role="menuitem" className={voce} onClick={() => setOpen(false)}>
+            💶 {t('Quote, certificati e iscrizioni')}
+          </Link>
+        </div>
+      )}
+      {open && vista === 'leghe' && (
         <div role="menu" className="absolute left-0 z-30 mt-1 w-72 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
           {altre.length > 0 && (
             <>
@@ -154,8 +199,17 @@ export function LegaMenu({
           <Link href="/benvenuto" role="menuitem" className={voce} onClick={() => setOpen(false)}>
             ➕ {t('Crea o entra in una lega')}
           </Link>
-          {/* I tornei sono una sezione a sé: quelli di tutte le mie leghe, non solo della lega attiva */}
           <hr className="my-2 border-zinc-200 dark:border-zinc-800" />
+          {/* I miei tesserati: i gruppi dei miei figli, da soli (e quote, certificati, iscrizioni) */}
+          {(tesserati || figli.length > 0) && (
+            <button type="button" role="menuitem" className={`${voce} font-semibold`} onClick={() => setVista('figli')}>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center">🎽</span>
+              <span className="flex-1">{t('I miei tesserati')}</span>
+              {figli.length > 0 && <span className="text-xs font-normal text-zinc-400">{figli.length}</span>}
+              <span className="text-zinc-400">›</span>
+            </button>
+          )}
+          {/* I tornei sono una sezione a sé: quelli di tutte le mie leghe, non solo della lega attiva */}
           <Link href="/tornei" role="menuitem" className={`${voce} font-semibold`} onClick={() => setOpen(false)}>
             <span className="flex h-6 w-6 shrink-0 items-center justify-center">🏆</span>
             <span className="flex-1">{t('I miei tornei')}</span>

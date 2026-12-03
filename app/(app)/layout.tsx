@@ -2,7 +2,8 @@ import { TemaClub } from '@/components/tema-club'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { UserButton } from '@clerk/nextjs'
-import { getCurrentPlayer, getMemberships, isTitolare } from '@/lib/player'
+import { getCurrentPlayer, getMemberships, getUtente, isTitolare } from '@/lib/player'
+import { mieiTesserati } from '@/lib/tesserati'
 import { avatarUrl, immagineUrl } from '@/lib/image'
 import { Avatar } from '@/components/ui'
 import { LegaZoom } from '@/components/logo-zoom'
@@ -86,6 +87,12 @@ async function MenuLateraleLega() {
   return <MenuLaterale organizzatore={!!me?.isAdmin} club={!!me?.lega.club && me.lega.tipo === 'squadra'} />
 }
 
+// Ho dei tesserati in un centro (anche non ancora in un gruppo)?
+async function haTesserati() {
+  const utente = await getUtente()
+  return utente ? (await mieiTesserati(utente.id).catch(() => [])).length > 0 : false
+}
+
 // La lega attiva (con il menu per cambiarla) e la mia foto, che apre il mio profilo.
 async function LegaEUtente() {
   const [me, leghe, titolare, t, centro] = await Promise.all([getCurrentPlayer(), getMemberships(), isTitolare(), getT(), getMioCentro().catch(() => null)])
@@ -105,7 +112,9 @@ async function LegaEUtente() {
     nome: m.perConto ? `${m.lega.nome} · ${m.nome}` : m.lega.nome,
     logo: avatarUrl(m.lega.logo, 64),
     organizzatore: !!m.isAdmin && !m.ospite,
-    club: !!m.lega.club && m.lega.tipo === 'squadra',
+    // la C blu del Club PRO solo a chi ce l'ha (l'allenatore, organizzatore del gruppo): non ai giocatori,
+    // ai tesserati né ai genitori
+    club: !!m.isAdmin && !m.ospite && !m.perConto && !!m.lega.club && m.lega.tipo === 'squadra',
   })
   return (
     <>
@@ -121,7 +130,10 @@ async function LegaEUtente() {
       <div className="min-w-0 flex-1">
         <LegaMenu
           corrente={voce(me)}
-          altre={leghe.filter((m) => m.lega._id !== me.lega._id).map(voce)}
+          // le mie leghe qui; i gruppi dei figli in "I miei tesserati"
+          altre={leghe.filter((m) => m.lega._id !== me.lega._id && !m.perConto).map(voce)}
+          figli={leghe.filter((m) => m.perConto).map(voce)}
+          tesserati={leghe.some((m) => m.perConto) || (await haTesserati())}
           organizzatore={!!me.isAdmin}
           titolare={titolare}
           ospite={!!me.ospite}
