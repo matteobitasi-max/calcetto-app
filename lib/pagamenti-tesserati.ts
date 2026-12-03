@@ -302,7 +302,7 @@ export async function addebito(id: string) {
 
 // Il pagamento online di un addebito: la pagina di Stripe (Checkout) sull'account del centro (pagamento diretto),
 // con la quota, il costo del servizio (se lo paga la famiglia) e la commissione di The Cap trattenuta da Stripe.
-export async function avviaPagamento(a: Addebito, chi: { id: string; email?: string }, nomeTesserato: string, base: string) {
+export async function avviaPagamento(a: Addebito, chi: { id: string; email?: string }, nomeTesserato: string, base: string, ritorno = '/tesserati') {
   const s = await stripeDelCentro(a.centro)
   if (!s?.pronto) throw new Error('Il centro non ha ancora attivato i pagamenti online')
   if (a.stato !== 'da_pagare') throw new Error(a.stato === 'pagato' ? 'Già pagato' : 'Pagamento già in corso')
@@ -320,8 +320,8 @@ export async function avviaPagamento(a: Addebito, chi: { id: string; email?: str
       ],
       payment_intent_data: { ...(commissione > 0 && { application_fee_amount: commissione }), metadata },
       metadata,
-      success_url: `${base}/tesserati?pagamento=fatto`,
-      cancel_url: `${base}/tesserati?pagamento=annullato`,
+      success_url: `${base}${ritorno}?pagamento=fatto`,
+      cancel_url: `${base}${ritorno}?pagamento=annullato`,
       expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
     },
     { stripeAccount: s.account },
@@ -533,6 +533,24 @@ async function contestazione(d: Stripe.Dispute, chiusa: boolean) {
 export async function annullaAddebito(a: Addebito) {
   if (a.stato === 'pagato') throw new Error('È pagata: prima rimborsala')
   await sql()`update addebiti set stato = 'annullato' where id = ${a.id} and stato <> 'pagato'`
+}
+
+// Le ricevute di queste voci (l'ultima per voce), per la famiglia.
+export async function ricevuteDiAddebiti(addebiti: string[]) {
+  if (!addebiti.length) return new Map<string, { id: string; numero: number; anno: number; annullata: boolean }>()
+  const s = sql()
+  const righe = await s<{ addebito: string; id: string; numero: number; anno: number; annullata_il: Date | null }[]>`
+    select distinct on (p.addebito) p.addebito, r.id, r.numero, r.anno, r.annullata_il
+    from ricevute r join pagamenti p on p.id = r.pagamento where p.addebito in ${s(addebiti)} order by p.addebito, r.il desc`
+  return new Map(righe.map((r) => [r.addebito, { id: r.id, numero: r.numero, anno: r.anno, annullata: !!r.annullata_il }]))
+}
+
+// Una ricevuta con i dati per stamparla (il controllo di chi può vederla lo fa chi la chiede).
+export async function ricevuta(id: string) {
+  const [r] = await sql()<{ id: string; centro: string; anno: number; numero: number; intestatario: string; tesserato: string; causale: string; importo: number; il: Date; annullata_il: Date | null; metodo: string }[]>`
+    select r.id, r.centro, r.anno, r.numero, r.intestatario, r.tesserato, r.causale, r.importo, r.il, r.annullata_il, p.metodo
+    from ricevute r join pagamenti p on p.id = r.pagamento where r.id = ${id}`
+  return r ?? null
 }
 
 export async function ricevuteDel(centro: string, anno: number) {

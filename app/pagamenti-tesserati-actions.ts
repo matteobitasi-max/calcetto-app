@@ -272,13 +272,15 @@ export async function sollecitaGruppo(): Promise<string> {
 
 // ---------- Genitore: paga dall'app ----------
 
-export async function paga(addebitoId: string) {
+// ritorno: dove tornare dopo Stripe ("I miei tesserati" o i pagamenti del gruppo)
+export async function paga(addebitoId: string, ritorno: string) {
   const utente = await getUtente()
   if (!utente) redirect('/sign-in?redirect_url=/tesserati')
+  const dopo = ritorno === '/giocatori/pagamenti' ? ritorno : '/tesserati'
   const a = await leggiAddebito(addebitoId)
   const t = a ? await tesserato(a.tesserato) : null
   // paga il genitore (o l'adulto senza genitore), non il figlio con il suo account
   if (!a || !t || (t.tutore ? t.tutore !== utente.id : t.account !== utente.id)) throw new Error('Pagamento non trovato')
-  const url = await avviaPagamento(a, { id: utente.id, email: utente.emails[0] }, `${t.nome} ${t.cognome}`, await baseUrl())
+  const url = await avviaPagamento(a, { id: utente.id, email: utente.emails[0] }, `${t.nome} ${t.cognome}`, await baseUrl(), dopo)
   redirect(url)
 }

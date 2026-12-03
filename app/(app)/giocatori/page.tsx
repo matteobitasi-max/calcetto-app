@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { statoCertificato, ultimiCertificati } from '@/lib/certificati'
 import { formaDellaLega, ioPro, legaPro } from '@/lib/pro'
+import { daSaldareNelGruppo } from '@/lib/pagamenti-famiglia'
 
 export default function GiocatoriPage({ searchParams }: PageProps<'/giocatori'>) {
   return (
@@ -32,6 +33,8 @@ async function Rosa({ searchParams }: { searchParams: PageProps<'/giocatori'>['s
     me.isAdmin ? ioPro(me.lega._id) : false,
   ])
   const t = await getT()
+  // gruppo di un centro sportivo, genitore (o tesserato adulto): i pagamenti dei miei, con quante voci da saldare
+  const daSaldare = !me.isAdmin && me.lega.centro ? await daSaldareNelGruppo(me).catch(() => null) : null
   // gruppo di un centro sportivo: per l'allenatore, quali certificati medici non sono validi (solo la validità, non il file)
   const certificati =
     me.isAdmin && me.lega.centro ? await ultimiCertificati(players.filter((p) => p.attivo !== false && p.tesserato).map((p) => p.tesserato!)).catch(() => null) : null
@@ -82,26 +85,33 @@ async function Rosa({ searchParams }: { searchParams: PageProps<'/giocatori'>['s
     <>
       <PageTitle
         action={
-          me.isAdmin && (
-            <span className="flex gap-2">
-              <a href="/api/rosa" download className={`${buttonClass('secondary')} hidden lg:inline-flex`} title={t('Scarica la rosa per Excel')}>
-                ⬇️ {t('Esporta')}
-              </a>
-              <ButtonLink href="/giocatori/importa" variant="secondary" title={t('Importa giocatori da Excel o CSV')}>
-                📥 {t('Importa')}
-              </ButtonLink>
-              {/* gruppo di un centro sportivo: i giocatori arrivano dai tesserati del centro */}
-              {me.lega.centro ? (
-                <>
-                  <ButtonLink href="/giocatori/pagamenti" variant="secondary">
-                    💶 {t('Pagamenti')}
-                  </ButtonLink>
-                  <ButtonLink href="/giocatori/tesserati">🎽 {t('Dai tesserati')}</ButtonLink>
-                </>
-              ) : (
-                <ButtonLink href="/giocatori/nuovo">+ {t('Giocatore')}</ButtonLink>
-              )}
-            </span>
+          daSaldare != null ? (
+            <ButtonLink href="/giocatori/pagamenti" variant="secondary">
+              💶 {t('Pagamenti')}
+              {daSaldare > 0 && <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-xs font-bold leading-5 text-white">{daSaldare}</span>}
+            </ButtonLink>
+          ) : (
+            me.isAdmin && (
+              <span className="flex gap-2">
+                <a href="/api/rosa" download className={`${buttonClass('secondary')} hidden lg:inline-flex`} title={t('Scarica la rosa per Excel')}>
+                  ⬇️ {t('Esporta')}
+                </a>
+                <ButtonLink href="/giocatori/importa" variant="secondary" title={t('Importa giocatori da Excel o CSV')}>
+                  📥 {t('Importa')}
+                </ButtonLink>
+                {/* gruppo di un centro sportivo: i giocatori arrivano dai tesserati del centro */}
+                {me.lega.centro ? (
+                  <>
+                    <ButtonLink href="/giocatori/pagamenti" variant="secondary">
+                      💶 {t('Pagamenti')}
+                    </ButtonLink>
+                    <ButtonLink href="/giocatori/tesserati">🎽 {t('Dai tesserati')}</ButtonLink>
+                  </>
+                ) : (
+                  <ButtonLink href="/giocatori/nuovo">+ {t('Giocatore')}</ButtonLink>
+                )}
+              </span>
+            )
           )
         }
       >
@@ -112,23 +122,28 @@ async function Rosa({ searchParams }: { searchParams: PageProps<'/giocatori'>['s
           href="/giocatori/proposte"
           className="mb-4 flex items-center justify-between gap-2 rounded-xl bg-green-50 p-3 text-sm font-medium text-green-900 hover:bg-green-100 dark:bg-green-950 dark:text-green-200 dark:hover:bg-green-900"
         >
-          <span>
-            📈 {t.n(analisi.proposte.length, '{n} proposta di aggiornamento dei voti', '{n} proposte di aggiornamento dei voti')}
-          </span>
+          <span>📈 {t.n(analisi.proposte.length, '{n} proposta di aggiornamento dei voti', '{n} proposte di aggiornamento dei voti')}</span>
           <span aria-hidden>›</span>
         </Link>
       )}
       {certificati && (
         <details className="mb-4 rounded-xl border border-zinc-200 bg-white p-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
           <summary className={`cursor-pointer font-semibold ${certificatiDaSistemare.length ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-            🩺 {certificatiDaSistemare.length ? t.n(certificatiDaSistemare.length, '{n} certificato medico da sistemare', '{n} certificati medici da sistemare') : t('Certificati medici tutti validi')}
+            🩺{' '}
+            {certificatiDaSistemare.length
+              ? t.n(certificatiDaSistemare.length, '{n} certificato medico da sistemare', '{n} certificati medici da sistemare')
+              : t('Certificati medici tutti validi')}
           </summary>
           <ul className="mt-2 space-y-1">
             {certificatiDaSistemare.map(({ p, c, stato }) => (
               <li key={p._id} className="flex justify-between gap-2">
                 <span>{displayName(p)}</span>
                 <span className={stato === 'in_scadenza' ? 'text-amber-700 dark:text-amber-400' : 'text-red-700 dark:text-red-400'}>
-                  {stato === 'mancante' ? t('manca') : stato === 'scaduto' ? t('scaduto il {data}', { data: c!.scadenza.split('-').reverse().join('/') }) : t('scade il {data}', { data: c!.scadenza.split('-').reverse().join('/') })}
+                  {stato === 'mancante'
+                    ? t('manca')
+                    : stato === 'scaduto'
+                      ? t('scaduto il {data}', { data: c!.scadenza.split('-').reverse().join('/') })
+                      : t('scade il {data}', { data: c!.scadenza.split('-').reverse().join('/') })}
                 </span>
               </li>
             ))}
@@ -174,9 +189,7 @@ async function Rosa({ searchParams }: { searchParams: PageProps<'/giocatori'>['s
           <Card className="opacity-70">
             <ul className="space-y-3">
               {inattivi.map((p) => (
-                <li key={p._id}>
-                  {riga(p, <PlayerRow player={p} mostraAccesso />)}
-                </li>
+                <li key={p._id}>{riga(p, <PlayerRow player={p} mostraAccesso />)}</li>
               ))}
             </ul>
           </Card>

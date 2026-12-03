@@ -127,7 +127,7 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                               </span>
                               <span className="font-bold tabular-nums">{euro(a.importo)}</span>
                               {a.stato === 'da_pagare' && online.get(t.centro) != null && (
-                                <form action={paga.bind(null, a.id)} className="text-right">
+                                <form action={paga.bind(null, a.id, '/tesserati')} className="text-right">
                                   <SubmitButton className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">{tr('Paga')}</SubmitButton>
                                   {costoServizio(a.importo, online.get(t.centro)!) > 0 && (
                                     <span className="mt-0.5 block text-[10px] text-zinc-500">
