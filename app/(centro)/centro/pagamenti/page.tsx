@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { NOME_METODO, cassa, conIncassiTra, daIncassare, metodoAbituale, requireCentro, residuo, type Prenotazione } from '@/lib/centro'
 import { IncassoRapido } from '@/components/incasso-rapido'
+import { StripeCentro } from '@/components/stripe-centro'
 import { romeLocalToISO } from '@/lib/dates'
 
 // Pagamenti: in alto quello che c'è da incassare (prenotazioni già giocate e non pagate), con l'incasso a un
@@ -24,7 +25,7 @@ const spostaMese = (mese: string, n: number) => {
 }
 
 async function Pagamenti({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [{ mese: m }, centro] = await Promise.all([searchParams, requireCentro()])
+  const [{ mese: m, stripe: esitoStripe }, centro] = await Promise.all([searchParams, requireCentro()])
   const mese = typeof m === 'string' && /^\d{4}-\d{2}$/.test(m) ? m : meseDi(new Date())
   const [aperti, presi] = await Promise.all([
     daIncassare(centro._id),
@@ -66,6 +67,7 @@ async function Pagamenti({ searchParams }: { searchParams: Promise<Record<string
 
   return (
     <div className="space-y-6">
+      <StripeCentro centroId={centro._id} esito={typeof esitoStripe === 'string' ? esitoStripe : undefined} />
       <section className="space-y-2 rounded-2xl border border-green-300 bg-green-50 p-4 dark:border-green-900 dark:bg-green-950/40">
         <div className="flex items-end justify-between gap-2">
           <h2 className="text-lg font-extrabold">🧾 Cassa di oggi</h2>

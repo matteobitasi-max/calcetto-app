@@ -10,9 +10,11 @@ import { inviaAUtenti } from './push'
 //   (cosa deve pagare ogni tesserato; per le mensili uno al mese), anche per chi entra nel gruppo dopo.
 // - Richieste di pagamento: il centro chiede una cifra a un gruppo o a qualcuno (es. "Torneo di Pasqua").
 // - Si paga dall'app con Stripe Connect: il centro collega il suo account Stripe e i soldi vanno a lui
-//   (pagamento diretto sul suo account, rischio gestito da Stripe). La famiglia paga in più il costo del servizio
-//   (commissioni Stripe e The Cap; STRIPE_SUPPLEMENTO=no per toglierlo). Commissione di The Cap facoltativa
-//   (STRIPE_COMMISSIONE_BPS, in punti base; di base 0). Gli eventi arrivano dal webhook dei conti collegati. I metodi (carta, Apple/Google Pay, SEPA, bonifico) si
+//   come Playtomic: la famiglia paga The Cap (che risponde di contestazioni e perdite, poi le recupera dal centro),
+//   Stripe gira subito al centro la quota (meno l'eventuale commissione di The Cap) e la versa sul suo IBAN.
+//   Il centro fa solo la registrazione guidata (Express). La famiglia paga in più il costo del servizio, che resta
+//   a The Cap e copre la commissione di Stripe (STRIPE_SUPPLEMENTO=no per toglierlo). Commissione di The Cap
+//   facoltativa (STRIPE_COMMISSIONE_BPS, in punti base; di base 0). Eventi dal webhook dell'account The Cap. I metodi (carta, Apple/Google Pay, SEPA, bonifico) si
 //   accendono dal pannello Stripe: qui non sono scritti. SEPA e bonifico restano "in attesa" finché arrivano.
 // - Il centro può segnare a mano contanti, POS o bonifico. Ogni pagamento riuscito ha la sua ricevuta (numero
 //   progressivo per centro e anno: molti centri sono ASD e devono rilasciarla).
@@ -62,6 +64,8 @@ const giornoDi = (d: Date | string | null) => (d == null ? null : typeof d === '
 // ---------- Stripe ----------
 
 export const stripeConfigurato = () => !!process.env.STRIPE_SECRET_KEY
+// Le quote dei tesserati pagate dall'app: in pausa (per ora solo il campo si paga dall'app). true per riattivarle.
+export const QUOTE_ONLINE = false
 let client: Stripe | null = null
 export function stripe() {
   if (!process.env.STRIPE_SECRET_KEY) throw new Error('Pagamenti online non ancora attivi')
@@ -87,29 +91,23 @@ export async function stripeDelCentro(centro: string) {
   return r ? { account: r.account, pronto: r.pronto, commissioneBps: r.commissione_bps } : null
 }
 
-// Collega (o riprende) l'account Stripe del centro: restituisce il link della procedura di Stripe.
-// Il centro è il venditore (pagamenti "diretti" sul suo account): Stripe gestisce il rischio e le perdite
-// (losses_collector stripe, "Managed Risk") e addebita a lui le sue commissioni. Con il rischio a Stripe il
-// pannello Express non è ammesso: il centro ha il pannello Stripe completo (entra con le sue credenziali).
+// Collega (o riprende) il conto del centro su Stripe: restituisce il link della registrazione guidata (dati del
+// centro e IBAN). Il centro riceve i trasferimenti da The Cap (configurazione "recipient"), ha il pannello Express
+// per vedere i versamenti; commissioni Stripe e perdite sono della piattaforma (come Playtomic).
 export async function linkCollegaStripe(centro: { _id: string; nome: string; email?: string }, base: string) {
   let s = await stripeDelCentro(centro._id)
   if (!s) {
     const account = await stripe().v2.core.accounts.create({
       display_name: centro.nome,
       ...(centro.email && { contact_email: centro.email }),
-      dashboard: 'full',
+      dashboard: 'express',
       identity: { country: 'it' },
       defaults: {
         currency: 'eur',
         locales: ['it-IT'],
-        responsibilities: { fees_collector: 'stripe', losses_collector: 'stripe' },
+        responsibilities: { fees_collector: 'application_express', losses_collector: 'application' },
       },
-      configuration: {
-        merchant: {
-          mcc: '7997',
-          capabilities: { card_payments: { requested: true }, sepa_debit_payments: { requested: true } },
-        },
-      },
+      configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
       metadata: { centro: centro._id },
     })
     await sql()`insert into stripe_centri (centro, account, commissione_bps) values (${centro._id}, ${account.id}, ${commissioneBps()})
@@ -121,8 +119,8 @@ export async function linkCollegaStripe(centro: { _id: string; nome: string; ema
     use_case: {
       type: 'account_onboarding',
       account_onboarding: {
-        refresh_url: `${base}/centro/quote?stripe=riprova`,
-        return_url: `${base}/centro/quote?stripe=fatto`,
+        refresh_url: `${base}/centro/pagamenti?stripe=riprova`,
+        return_url: `${base}/centro/pagamenti?stripe=fatto`,
       },
     },
   })
@@ -133,20 +131,17 @@ export async function aggiornaStatoStripe(centro: string) {
   const s = await stripeDelCentro(centro)
   if (!s || !stripeConfigurato()) return s
   const a = await stripe().accounts.retrieve(s.account)
-  const pronto = !!a.charges_enabled
+  // pronto quando può ricevere i trasferimenti (e quindi i versamenti sull'IBAN)
+  const pronto = a.capabilities?.transfers === 'active'
   if (pronto !== s.pronto) await sql()`update stripe_centri set pronto = ${pronto} where centro = ${centro}`
   return { ...s, pronto }
 }
 
-// Il pannello Stripe del centro: con il pannello completo si entra da dashboard.stripe.com con le proprie
-// credenziali (il link di accesso diretto esiste solo per il pannello Express).
+// Il pannello Express del centro (versamenti e dati del conto): un link di accesso usa e getta.
 export async function linkPannelloStripe(centro: string) {
   const s = await stripeDelCentro(centro)
   if (!s) return null
-  return stripe()
-    .accounts.createLoginLink(s.account)
-    .then((l) => l.url)
-    .catch(() => 'https://dashboard.stripe.com/')
+  return (await stripe().accounts.createLoginLink(s.account)).url
 }
 
 // ---------- Quote e addebiti ----------
@@ -306,32 +301,30 @@ export async function addebito(id: string) {
 
 // ---------- Pagare ----------
 
-// Il pagamento online di un addebito: la pagina di Stripe (Checkout) sull'account del centro (pagamento diretto),
-// con la quota, il costo del servizio (se lo paga la famiglia) e la commissione di The Cap trattenuta da Stripe.
+// Il pagamento online di un addebito: la pagina di Stripe (Checkout) di The Cap. La quota (meno la commissione di
+// The Cap) va subito al centro con un trasferimento; il costo del servizio resta a The Cap per la commissione Stripe.
 export async function avviaPagamento(a: Addebito, chi: { id: string; email?: string }, nomeTesserato: string, base: string, ritorno = '/tesserati') {
+  if (!QUOTE_ONLINE) throw new Error('Il pagamento delle quote dall’app non è ancora attivo')
   const s = await stripeDelCentro(a.centro)
   if (!s?.pronto) throw new Error('Il centro non ha ancora attivato i pagamenti online')
   if (a.stato !== 'da_pagare') throw new Error(a.stato === 'pagato' ? 'Già pagato' : 'Pagamento già in corso')
   const commissione = Math.round((a.importo * s.commissioneBps) / 10_000)
   const servizio = costoServizio(a.importo, s.commissioneBps)
   const metadata = { addebito: a.id, tesserato: a.tesserato, centro: a.centro }
-  const sessione = await stripe().checkout.sessions.create(
-    {
-      mode: 'payment',
-      locale: 'it',
-      ...(chi.email && { customer_email: chi.email }),
-      line_items: [
-        { quantity: 1, price_data: { currency: 'eur', unit_amount: a.importo, product_data: { name: `${a.descrizione} · ${nomeTesserato}` } } },
-        ...(servizio > 0 ? [{ quantity: 1, price_data: { currency: 'eur', unit_amount: servizio, product_data: { name: 'Costo del servizio di pagamento online' } } }] : []),
-      ],
-      payment_intent_data: { ...(commissione > 0 && { application_fee_amount: commissione }), metadata },
-      metadata,
-      success_url: `${base}${ritorno}?pagamento=fatto`,
-      cancel_url: `${base}${ritorno}?pagamento=annullato`,
-      expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
-    },
-    { stripeAccount: s.account },
-  )
+  const sessione = await stripe().checkout.sessions.create({
+    mode: 'payment',
+    locale: 'it',
+    ...(chi.email && { customer_email: chi.email }),
+    line_items: [
+      { quantity: 1, price_data: { currency: 'eur', unit_amount: a.importo, product_data: { name: `${a.descrizione} · ${nomeTesserato}` } } },
+      ...(servizio > 0 ? [{ quantity: 1, price_data: { currency: 'eur', unit_amount: servizio, product_data: { name: 'Costo del servizio di pagamento online' } } }] : []),
+    ],
+    payment_intent_data: { transfer_data: { destination: s.account, amount: a.importo - commissione }, transfer_group: a.id, metadata },
+    metadata,
+    success_url: `${base}${ritorno}?pagamento=fatto`,
+    cancel_url: `${base}${ritorno}?pagamento=annullato`,
+    expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
+  })
   await sql()`insert into pagamenti (id, addebito, centro, metodo, importo, commissione, supplemento, stripe_sessione, stato, pagato_da)
     values (${randomUUID()}, ${a.id}, ${a.centro}, 'stripe', ${a.importo}, ${commissione}, ${servizio}, ${sessione.id}, 'avviato', ${chi.id})`
   return sessione.url!
@@ -390,6 +383,10 @@ export async function eventoStripe(evento: Stripe.Event) {
 }
 
 async function elabora(evento: Stripe.Event) {
+  // il campo pagato dall'app (centri convenzionati): sessioni con metadata.tipo "campo" e i loro rimborsi
+  const campo = await import('./campo-online')
+  if (evento.type.startsWith('checkout.session.') && (evento.data.object as Stripe.Checkout.Session).metadata?.tipo === 'campo') return campo.sessioneCampo(evento)
+  if (evento.type === 'charge.refunded' && (await campo.rimborsoCampoDaStripe(evento.data.object))) return
   if (evento.type === 'charge.refunded') return rimborsoDaStripe(evento.data.object)
   if (evento.type === 'charge.dispute.created' || evento.type === 'charge.dispute.closed') return contestazione(evento.data.object, evento.type === 'charge.dispute.closed')
   if (!evento.type.startsWith('checkout.session.')) return
@@ -447,13 +444,13 @@ export async function rimborsa(a: Addebito, importo?: number) {
     return 'annullato'
   }
   if (!p.stripe_pagamento) throw new Error('Pagamento Stripe non trovato')
-  const conto = await stripeDelCentro(a.centro)
-  if (!conto) throw new Error('Stripe non collegato')
-  // si rimborsa la quota (il costo del servizio ha pagato le commissioni, che Stripe non restituisce)
+  // si rimborsa la quota (il costo del servizio ha pagato la commissione di Stripe, che non torna) e si riprende
+  // dal centro la sua parte di quella cifra
   await stripe().refunds.create(
-    { payment_intent: p.stripe_pagamento, amount: quanto, refund_application_fee: true, metadata: { addebito: a.id, centro: a.centro } },
-    { stripeAccount: conto.account, idempotencyKey: `rimborso-${p.id}-${p.rimborsato}-${quanto}` },
+    { payment_intent: p.stripe_pagamento, amount: quanto, metadata: { addebito: a.id, centro: a.centro } },
+    { idempotencyKey: `rimborso-${p.id}-${p.rimborsato}-${quanto}` },
   )
+  await riprendiDalCentro(p, quanto, `rimborso-${p.id}-${p.rimborsato}-${quanto}`)
   // si segna subito (il webhook poi conferma con la cifra esatta)
   await segnaRimborso(p, p.rimborsato + quanto, quanto === resta && p.rimborsato === 0 ? 'Rimborsato' : `Rimborso parziale di ${euro(quanto)}`)
   return quanto === resta ? 'rimborsato' : 'parziale'
@@ -480,6 +477,25 @@ async function avvisaRimborso(p: { centro: string; addebito: string }, a: { desc
   const famiglia = t?.tutore ?? t?.account
   const corpo = `${a.descrizione}${t ? ` · ${t.nome}` : ''} — ${testo}`
   if (famiglia) await inviaAUtenti([famiglia], { title: '↩️ Quota rimborsata', body: corpo, url: '/tesserati', tag: `addebito-${p.addebito}` }).catch(() => undefined)
+}
+
+// Riprende dal centro (dal suo saldo Stripe, o dai prossimi versamenti) la sua parte di una cifra restituita alla
+// famiglia: per i rimborsi e le contestazioni perse. Al massimo quanto gli era stato trasferito.
+async function riprendiDalCentro(p: { stripe_pagamento: string | null; importo: number }, quanto: number, chiave: string) {
+  if (!p.stripe_pagamento) return
+  try {
+    const pi = await stripe().paymentIntents.retrieve(p.stripe_pagamento, { expand: ['latest_charge'] })
+    const charge = typeof pi.latest_charge === 'object' ? pi.latest_charge : null
+    const transfer = charge && (typeof charge.transfer === 'string' ? charge.transfer : charge.transfer?.id)
+    if (!transfer) return
+    const t = await stripe().transfers.retrieve(transfer)
+    const resta = t.amount - t.amount_reversed
+    const cifra = Math.min(resta, Math.round((quanto * t.amount) / p.importo))
+    if (cifra > 0) await stripe().transfers.createReversal(transfer, { amount: cifra }, { idempotencyKey: `storno-${chiave}` })
+  } catch (e) {
+    // senza saldo sul conto del centro lo storno non riesce: resta un credito di The Cap verso il centro
+    console.error('storno al centro', e instanceof Error ? e.message : e)
+  }
 }
 
 async function avvisaCentro(centro: string, title: string, body: string, tag: string) {
@@ -531,6 +547,7 @@ async function contestazione(d: Stripe.Dispute, chiusa: boolean) {
     await s`update pagamenti set contestato = 'persa' where id = ${p.id}`
     await s`update addebiti set stato = 'da_pagare', pagato_il = null, nota = 'Contestazione persa: da pagare di nuovo' where id = ${p.addebito}`
     await s`update ricevute set annullata_il = now() where pagamento = ${p.id} and annullata_il is null`
+    await riprendiDalCentro(p, p.importo, `contestazione-${d.id}`)
     await avvisaCentro(p.centro, '❌ Contestazione persa', `${chi}: ${euro(d.amount)} tornati alla famiglia. La voce è di nuovo da pagare.`, `contestazione-${p.id}`)
   }
 }

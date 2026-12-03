@@ -6,8 +6,9 @@ import { stripe, stripeConfigurato, stripeDelCentro } from './pagamenti-tesserat
 // sola: raccoglie i pagamenti e ogni pochi giorni fa un bonifico unico (payout), al netto delle commissioni.
 // Qui ogni versamento si apre nelle quote che contiene (tesserato, voce, lordo, commissione, netto).
 //
-// Come si collegano: il pagamento in app è un pagamento diretto sul conto del centro; il suo movimento in saldo
-// ha come origine l'addebito "ch_…". Quell'id lo salviamo sul pagamento (stripe_destinazione) la prima volta che serve.
+// Come si collegano: la famiglia paga The Cap; Stripe gira la parte del centro con un trasferimento, che sul conto
+// del centro diventa un pagamento "py_…" (destination_payment). Quell'id lo salviamo sul pagamento
+// (stripe_destinazione) la prima volta che serve.
 
 export type RigaVersamento = { pagamento: string | null; addebito: string | null; nome: string; voce: string; lordo: number; commissione: number; netto: number; il: string | null }
 export type Versamento = {
@@ -23,7 +24,7 @@ const STATO: Record<string, Versamento['stato']> = { paid: 'pagato', in_transit:
 const giorno = (s: number) => new Date(s * 1000).toISOString().slice(0, 10)
 
 // Per i pagamenti in app che non l'hanno ancora: l'id del pagamento sul conto del centro.
-async function completaDestinazioni(centro: string, account: string) {
+async function completaDestinazioni(centro: string) {
   const mancano = await sql()<{ id: string; stripe_pagamento: string }[]>`
     select id, stripe_pagamento from pagamenti
     where centro = ${centro} and metodo = 'stripe' and stato = 'riuscito' and stripe_pagamento is not null and stripe_destinazione is null
@@ -31,8 +32,11 @@ async function completaDestinazioni(centro: string, account: string) {
   await Promise.all(
     mancano.map(async (p) => {
       try {
-        const pi = await stripe().paymentIntents.retrieve(p.stripe_pagamento, {}, { stripeAccount: account })
-        const id = typeof pi.latest_charge === 'string' ? pi.latest_charge : pi.latest_charge?.id
+        const pi = await stripe().paymentIntents.retrieve(p.stripe_pagamento, { expand: ['latest_charge.transfer'] })
+        const charge = typeof pi.latest_charge === 'object' ? pi.latest_charge : null
+        const transfer = charge && typeof charge.transfer === 'object' ? charge.transfer : null
+        const py = transfer?.destination_payment
+        const id = typeof py === 'string' ? py : py?.id
         if (id) await sql()`update pagamenti set stripe_destinazione = ${id} where id = ${p.id}`
       } catch {
         // si riprova la prossima volta
@@ -49,7 +53,7 @@ export async function versamentiDelCentro(centro: string, quanti = 12): Promise<
   const s = await stripeDelCentro(centro)
   if (!s?.pronto) return null
   const conto = { stripeAccount: s.account }
-  await completaDestinazioni(centro, s.account)
+  await completaDestinazioni(centro)
 
   const [payouts, saldo] = await Promise.all([stripe().payouts.list({ limit: quanti }, conto), stripe().balance.retrieve({}, conto)])
   const movimenti = await Promise.all(
@@ -85,9 +89,9 @@ export async function versamentiDelCentro(centro: string, quanti = 12): Promise<
           addebito: r.addebito,
           nome: [r.nome, r.cognome].filter(Boolean).join(' ') || '—',
           voce: r.descrizione,
-          // quanto ha pagato la famiglia (quota + costo del servizio), commissioni Stripe e The Cap, netto al centro
-          lordo: bt.amount,
-          commissione: bt.fee,
+          // la quota, l'eventuale commissione di The Cap, quanto arriva al centro
+          lordo: r.importo,
+          commissione: r.importo - bt.net,
           netto: bt.net,
           il: new Date(r.il).toISOString(),
         })

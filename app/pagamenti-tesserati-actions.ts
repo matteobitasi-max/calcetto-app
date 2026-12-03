@@ -61,7 +61,7 @@ export async function collegaStripe() {
     url = await linkCollegaStripe({ _id: centro._id, nome: centro.ragioneSociale || centro.nome, email: utente?.emails[0] }, await baseUrl())
   } catch (e) {
     console.error('collega stripe', e instanceof Error ? e.message : e)
-    redirect('/centro/quote?stripe=errore')
+    redirect('/centro/pagamenti?stripe=errore')
   }
   redirect(url)
 }

@@ -2,33 +2,31 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { requireCentro } from '@/lib/centro'
 import { gruppiDelCentro, tesseratiDelCentro, appartenenze } from '@/lib/tesserati'
-import { addebitiDelCentro, aggiornaStatoStripe, euro, quoteDelCentro, ricevuteDel, stripeConfigurato } from '@/lib/pagamenti-tesserati'
-import { apriPannelloStripe, collegaStripe } from '@/app/pagamenti-tesserati-actions'
+import { addebitiDelCentro, euro, quoteDelCentro, ricevuteDel } from '@/lib/pagamenti-tesserati'
 import { ElencoAddebiti, FormQuota, FormRichiesta, RigaQuota } from '@/components/quote-centro'
 import { incassiPerMese } from '@/lib/versamenti'
 
 // Gestionale › Quote: i pagamenti dei tesserati. In alto il collegamento a Stripe (i soldi vanno al centro),
 // poi le quote (di un gruppo o di tutti, una volta o ogni mese), le richieste di pagamento, chi deve ancora
 // pagare (segna pagato a mano, sollecita) e le ricevute dell'anno.
-export default function QuotePage({ searchParams }: PageProps<'/centro/quote'>) {
+export default function QuotePage() {
   return (
     <Suspense fallback={<p className="text-sm text-stone-500">Carico le quote…</p>}>
-      <Quote searchParams={searchParams} />
+      <Quote />
     </Suspense>
   )
 }
 
-async function Quote({ searchParams }: { searchParams: PageProps<'/centro/quote'>['searchParams'] }) {
-  const [centro, { stripe: esitoStripe }] = await Promise.all([requireCentro(), searchParams])
+async function Quote() {
+  const centro = await requireCentro()
   const anno = new Date().getFullYear()
-  const [tesserati, gruppi, dove, quote, addebiti, ricevute, conto, incassi] = await Promise.all([
+  const [tesserati, gruppi, dove, quote, addebiti, ricevute, incassi] = await Promise.all([
     tesseratiDelCentro(centro._id),
     gruppiDelCentro(centro._id),
     appartenenze(centro._id),
     quoteDelCentro(centro._id),
     addebitiDelCentro(centro._id),
     ricevuteDel(centro._id, anno),
-    stripeConfigurato() ? aggiornaStatoStripe(centro._id).catch(() => null) : Promise.resolve(null),
     incassiPerMese(centro._id, 12),
   ])
   // incassi per mese e metodo (gli ultimi mesi con incassi)
@@ -139,39 +137,10 @@ async function Quote({ searchParams }: { searchParams: PageProps<'/centro/quote'
         </section>
       )}
 
-      {/* Stripe */}
-      <section className="space-y-2 rounded-2xl border border-stone-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="font-bold">💳 Pagamenti dall’app</h2>
-        {!stripeConfigurato() ? (
-          <p className="text-sm text-stone-500">I pagamenti online con Stripe stanno per arrivare. Intanto le quote si segnano a mano (contanti, POS, bonifico).</p>
-        ) : conto?.pronto ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-semibold text-green-700 dark:text-green-400">✅ Stripe collegato: le famiglie pagano dall’app e i soldi arrivano sul vostro conto.</span>
-            <Link href="/centro/quote/versamenti" className="rounded-xl border border-stone-300 px-3 py-1.5 text-sm font-semibold dark:border-zinc-700">
-              🏦 Versamenti
-            </Link>
-            <form action={apriPannelloStripe}>
-              <button type="submit" className="rounded-xl border border-stone-300 px-3 py-1.5 text-sm font-semibold dark:border-zinc-700">
-                Apri Stripe ↗
-              </button>
-            </form>
-          </div>
-        ) : (
-          <div className="space-y-2 text-sm">
-            <p className="text-stone-600 dark:text-zinc-300">
-              Collega il conto del centro con Stripe: le famiglie pagano con carta, Apple Pay, Google Pay o SEPA e i soldi vanno direttamente a voi.
-              {conto && ' La procedura non è ancora finita.'}
-            </p>
-            {esitoStripe === 'fatto' && !conto?.pronto && <p className="text-amber-700">Stripe sta ancora controllando i dati: riprova tra qualche minuto.</p>}
-            {esitoStripe === 'errore' && <p className="font-semibold text-red-600">Stripe non ha accettato il collegamento: riprova tra poco. Se si ripete, scrivici dalla pagina Supporto.</p>}
-            <form action={collegaStripe}>
-              <button type="submit" className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white">
-                {conto ? 'Completa il collegamento a Stripe' : 'Collega Stripe'}
-              </button>
-            </form>
-          </div>
-        )}
-      </section>
+      {/* le quote pagate dall'app sono in pausa: per ora si segnano a mano (il centro collega Stripe da Pagamenti, per i campi) */}
+      <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600 dark:bg-zinc-800/50 dark:text-zinc-300">
+        💳 Il pagamento delle quote dall’app arriverà presto. Intanto segnatele a mano (contanti, POS, bonifico) quando le incassate.
+      </p>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">

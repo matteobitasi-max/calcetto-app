@@ -212,6 +212,8 @@ export async function liberaPerPartita(matchId: string) {
     return
   }
   await sanity.patch(p._id).set({ stato: 'annullata' }).commit()
+  // il campo pagato dall'app torna a chi l'ha pagato
+  await import('./campo-online').then((c) => c.rimborsaCampo(p._id)).catch((e) => console.error('rimborso campo', e))
   const fineP = await sanity.fetch<string>(`*[_id == $id][0].fine`, { id: p._id })
   await avvisaSeLiberoCoperto(p.centro, p.inizio, fineP).catch(() => undefined)
   await avvisaCentro(centro ?? {}, {
@@ -444,6 +446,7 @@ export async function annullaFissa(seriesId: string) {
   const centro = await getCentro(lista[0].centro)
   const liberati: string[] = []
   const rimasti: string[] = []
+  const annullate: string[] = []
   const tx = sanity.transaction()
   for (const p of lista) {
     const termine = p.stato !== 'richiesta' ? termineAnnullamento(centro?.annullamentoOre, p.inizio) : null
@@ -452,9 +455,15 @@ export async function annullaFissa(seriesId: string) {
       continue
     }
     tx.patch(p._id, (q) => q.set({ stato: 'annullata' }))
+    annullate.push(p._id)
     liberati.push(isoToRomeLocal(p.inizio).slice(0, 10))
   }
   await tx.commit()
+  // il campo pagato dall'app (settimana per settimana) torna a chi l'ha pagato
+  if (annullate.length) {
+    const { rimborsaCampo } = await import('./campo-online')
+    for (const id of annullate) await rimborsaCampo(id).catch((e) => console.error('rimborso campo', e))
+  }
   if (liberati.length && centro) {
     await avvisaCentro(centro, {
       title: `❌ Prenotazione fissa annullata · ${lista[0].cliente}`,

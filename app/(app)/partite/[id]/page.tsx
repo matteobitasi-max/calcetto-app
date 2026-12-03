@@ -33,18 +33,21 @@ import { ActionForm } from '@/components/action-form'
 import { FinestraInfo } from '../finestra-info'
 import { RispostaButtons } from '../risposta-buttons'
 import { Cassa, PagamentoInLista } from './cassa'
+import { PagaCampo } from './paga-campo'
 import { Tabellino } from '../tabellino'
 
-export default function MatchPage({ params }: PageProps<'/partite/[id]'>) {
+export default function MatchPage({ params, searchParams }: PageProps<'/partite/[id]'>) {
   return (
     <>
-      <MatchDetail params={params} />
+      <MatchDetail params={params} searchParams={searchParams} />
     </>
   )
 }
 
-async function MatchDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+async function MatchDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: PageProps<'/partite/[id]'>['searchParams'] }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams])
+  // dopo il pagamento del campo (Stripe) o se non è partito
+  const esitoCampo = { stato: typeof sp.campo === 'string' ? sp.campo : undefined, perche: typeof sp.perche === 'string' ? sp.perche : undefined }
   const trovata = await getMatch(id)
   // Le partite si vedono solo tra membri della lega; vale la mia scheda in quella lega.
   const player = await membroDi(trovata?.legaId)
@@ -142,6 +145,7 @@ async function MatchDetail({ params }: { params: Promise<{ id: string }> }) {
                 </>
               )}
             </p>
+            <PagaCampo match={match} me={player} esito={esitoCampo} />
             {player.isAdmin && match.quota == null && (() => {
               const n = presenti(match).length || match.postiDisponibili
               const quota = n ? Math.ceil((match.prenotazione.prezzo / n) * 2) / 2 : null

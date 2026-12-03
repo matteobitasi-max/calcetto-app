@@ -27,7 +27,10 @@ export type Match = {
   /** Il posto scelto dalla mappa (indirizzo e coordinate), se c'è. */
   campo?: Campo
   /** Il campo prenotato su The Cap (gestionale del centro): stato della prenotazione. */
-  prenotazione?: { _id: string; stato: 'confermata' | 'richiesta' | 'annullata' | 'rifiutata'; centro?: string; centroId?: string; campo?: string; inizio?: string; ore?: number; prezzo?: number; pagamento?: { contanti?: boolean; pos?: boolean; satispay?: string } } | null
+  prenotazione?: { _id: string; stato: 'confermata' | 'richiesta' | 'annullata' | 'rifiutata'; centro?: string; centroId?: string; campo?: string; inizio?: string; ore?: number; prezzo?: number; pagamento?: { contanti?: boolean; pos?: boolean; satispay?: string }
+    /** Gli incassi (quelli dall'app con il giocatore che ha pagato) e se è tutta pagata. */
+    incassi?: { importo: number; metodo: string; giocatore?: string }[]
+    pagata?: boolean } | null
   /** Campo prenotato fuori dall'app (per telefono o di persona). */
   campoPrenotato?: boolean
   /** Campo ancora da prenotare: promemoria con il campo consigliato alla chiusura delle convocazioni. */
@@ -106,11 +109,11 @@ export const conSelezione = (m: Pick<Match, 'squadra' | 'tipo' | 'torneo'>) => !
 export const allenamentoFinito = (m: Pick<Match, 'tipo' | 'data' | 'durataMinuti' | 'stato'>, ora = new Date()) =>
   isAllenamento(m) && m.stato !== 'annullata' && orarioPartita(m).fine <= ora
 
-export type Pagamento = { giocatoreId: string; stato: 'dichiarato' | 'confermato'; metodo?: 'satispay' | 'contanti'; il?: string }
+export type Pagamento = { giocatoreId: string; stato: 'dichiarato' | 'confermato'; metodo?: 'satispay' | 'contanti' | 'app'; il?: string }
 
 const matchFields = `
   _id, _rev, "legaId": lega._ref, "legaNome": lega->nome, tipo, campo,
-  "prenotazione": prenotazione->{_id, "stato": coalesce(stato, "confermata"), "centro": centro->nome, "centroId": centro._ref, campo, inizio, prezzo, "ore": centro->annullamentoOre, "pagamento": centro->pagamento},
+  "prenotazione": prenotazione->{_id, "stato": coalesce(stato, "confermata"), "centro": centro->nome, "centroId": centro._ref, campo, inizio, prezzo, "ore": centro->annullamentoOre, "pagamento": centro->pagamento, "incassi": incassi[]{importo, metodo, giocatore}, "pagata": defined(pagato)},
   campoPrenotato, campoDaPrenotare, "squadra": lega->club == true && lega->tipo == "squadra" && lega->autoconvocazione != true, "pagelleAttive": lega->club == true && lega->tipo == "squadra" && lega->pagelle != false, "club": lega->club == true && lega->tipo == "squadra", "formato": lega->formato, "moduloLega": lega->modulo, "formazione": formazione{modulo, "posti": posti[]{posto, "id": giocatore._ref}}, "pagelle": coalesce(pagelle[]{"giocatoreId": giocatore._ref, voto, nota}, []), "convocati": convocati[]._ref, data, luogo, postiDisponibili, postiAutomatici, quota, note, aperturaConvocazioni, chiusuraConvocazioni, durataFinestraMinuti, "serieId": serie._ref, notificaInviataIl,
   "stato": coalesce(stato, "aperta"),
   "convocazioni": coalesce(convocazioni[]{_key, risposta, rispostoIl, aggiunto, "giocatore": giocatore->{${playerFields}}}, []),

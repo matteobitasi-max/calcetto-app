@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { displayName, requirePlayer, type Membro } from '@/lib/player'
 import { mieiPaganti } from '@/lib/pagamenti-famiglia'
 import { getPlayers } from '@/lib/matches'
-import { addebitiDi, costoServizio, euro, METODI_MANUALI, ricevuteDiAddebiti, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
+import { QUOTE_ONLINE, addebitiDi, costoServizio, euro, METODI_MANUALI, ricevuteDiAddebiti, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
 import { paga } from '@/app/pagamenti-tesserati-actions'
 import { Card, PageTitle } from '@/components/ui'
 import { SubmitButton } from '@/components/submit-button'
@@ -29,7 +29,7 @@ async function Famiglia({ me, esito }: { me: Membro; esito?: string }) {
   const [addebiti, conto] = await Promise.all([addebitiDi(miei.map((x) => x.id)), stripeConfigurato() ? stripeDelCentro(centro) : null])
   const voci = addebiti.filter((a) => a.centro === centro)
   const ricevute = await ricevuteDiAddebiti(voci.filter((a) => a.stato === 'pagato').map((a) => a.id))
-  const online = conto?.pronto ? conto.commissioneBps : null
+  const online = QUOTE_ONLINE && conto?.pronto ? conto.commissioneBps : null
   const data = (g: string) => t.data(`${g.slice(0, 10)}T12:00:00Z`, { day: 'numeric', month: 'numeric', year: 'numeric' })
   const metodo = (m: string | null) => (!m ? '' : m === 'stripe' ? t('in app') : t(METODI_MANUALI[m as keyof typeof METODI_MANUALI] ?? m))
   return (

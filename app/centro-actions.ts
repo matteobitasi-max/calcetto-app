@@ -14,6 +14,7 @@ import { VERSIONE_TERMINI } from '@/lib/consensi'
 import { inviaAUtenti } from '@/lib/push'
 import { inviaTelegram } from '@/lib/telegram'
 import { GIORNI_SETTIMANA, festivitaItaliane, orarioDel, type OrarioGiorno } from '@/lib/orari-centro'
+import { rimborsaCampo } from '@/lib/campo-online'
 import { METODI, MODI_APP, OCCUPANO, ORE_ANNULLAMENTO, TIPI_CAMPO, getMioCentro, minuti, prezzoPer, requireCentro, type CampoCentro, type Metodo, type ModoApp, type Prenotazione, type TipoCampo, metodoAbituale, residuo } from '@/lib/centro'
 import type { FormState } from './actions'
 import { COOKIE_MODO, type Modo } from '@/lib/modo'
@@ -343,6 +344,8 @@ export async function annullaPrenotazione(id: string, tutteLeSuccessive = false)
   const tx = sanity.transaction()
   for (const x of ids) tx.patch(x, (q) => q.set({ stato: 'annullata' }))
   await tx.commit()
+  // il campo pagato dall'app torna a chi l'ha pagato
+  for (const x of ids) await rimborsaCampo(x).catch((e) => console.error('rimborso campo', e))
   // prenotata dall'app: l'organizzatore della partita lo sa
   if (p.organizzatoreId) await avvisaOrganizzatore(p, centro.nome, 'annullata', quandoBreve(p.inizio))
   // si è liberato un campo: chi lo preferiva coperto potrebbe esserci spostato

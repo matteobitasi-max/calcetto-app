@@ -236,6 +236,27 @@ create table if not exists inviti_tesserati (
 create index if not exists inviti_tesserati_tesserato on inviti_tesserati (tesserato);
 alter table inviti_tesserati add column if not exists nonce text;
 
+-- ---------- Campo pagato dall'app (centri convenzionati, Stripe di The Cap) ----------
+-- Ogni giocatore paga la sua quota della prenotazione (o chi organizza il resto): la famiglia/giocatore paga The Cap,
+-- Stripe gira l'importo al centro. La prenotazione (Sanity) riceve l'incasso "app" quando il pagamento riesce.
+create table if not exists pagamenti_campo (
+  id text primary key,
+  prenotazione text not null,
+  centro text not null,
+  partita text,
+  giocatore text,
+  utente text not null,
+  importo int not null check (importo > 0),
+  supplemento int not null default 0,
+  stripe_sessione text unique,
+  stripe_pagamento text,
+  stato text not null check (stato in ('avviato', 'in_attesa', 'riuscito', 'fallito', 'rimborsato')),
+  il timestamptz not null default now()
+);
+create index if not exists pagamenti_campo_prenotazione on pagamenti_campo (prenotazione);
+alter table pagamenti_campo enable row level security;
+revoke all on pagamenti_campo from anon, authenticated;
+
 alter table certificati enable row level security;
 alter table stripe_centri enable row level security;
 alter table quote enable row level security;

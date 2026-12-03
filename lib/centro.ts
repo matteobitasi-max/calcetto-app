@@ -16,9 +16,19 @@ export type TipoCampo = 5 | 6 | 7 | 8 | 9 | 11
 export const TIPI_CAMPO: TipoCampo[] = [5, 6, 7, 8, 9, 11]
 export const METODI = ['contanti', 'pos', 'satispay', 'bonifico'] as const
 export type Metodo = (typeof METODI)[number]
-export const NOME_METODO: Record<Metodo, string> = { contanti: '💶 Contanti', pos: '💳 POS', satispay: '📱 Satispay', bonifico: '🏦 Bonifico' }
+// "app": pagato online dall'app (Stripe di The Cap, ognuno la sua quota): non si sceglie a mano
+export type MetodoIncasso = Metodo | 'app'
+export const NOME_METODO: Record<MetodoIncasso, string> = { contanti: '💶 Contanti', pos: '💳 POS', satispay: '📱 Satispay', bonifico: '🏦 Bonifico', app: '📲 App' }
 export const DURATE = [60, 90, 120] as const
-export type Incasso = { _key: string; importo: number; metodo: Metodo; il: string }
+export type Incasso = {
+  _key: string
+  importo: number
+  metodo: MetodoIncasso
+  il: string
+  /** Pagato dall'app: il pagamento (tabella pagamenti_campo) e il giocatore che ha pagato la sua quota. */
+  pagamentoApp?: string
+  giocatore?: string
+}
 
 export type CampoCentro = { _key: string; nome: string; tipo: TipoCampo; coperto?: boolean; prezzoOra: number; attivo?: boolean }
 export type Centro = {
@@ -83,7 +93,7 @@ export type Prenotazione = {
   prezzo: number
   /** "richiesta": arrivata dall'app, il centro deve confermarla (intanto il campo è tenuto). */
   stato: 'confermata' | 'richiesta' | 'annullata' | 'rifiutata'
-  pagato?: { metodo: Metodo; il: string }
+  pagato?: { metodo: MetodoIncasso; il: string }
   /** Gli incassi (anche parziali): pagata quando arrivano al prezzo. */
   incassi?: Incasso[]
   serie?: string
@@ -349,10 +359,10 @@ export function conIncassiTra(centroId: string, da: string, a: string) {
 
 // La cassa di un periodo per metodo: gli incassi fatti in quel periodo.
 export function cassa(righe: Prenotazione[], da: string, a: string) {
-  const per = new Map<Metodo, number>()
+  const per = new Map<MetodoIncasso, number>()
   for (const p of righe) {
     const lista = p.incassi?.length ? p.incassi : p.pagato ? [{ importo: p.prezzo ?? 0, metodo: p.pagato.metodo, il: p.pagato.il }] : []
     for (const x of lista) if (x.il >= da && x.il < a) per.set(x.metodo, (per.get(x.metodo) ?? 0) + x.importo)
   }
-  return METODI.map((m) => ({ metodo: m, totale: Math.round((per.get(m) ?? 0) * 100) / 100 })).filter((x) => x.totale > 0)
+  return ([...METODI, 'app'] as MetodoIncasso[]).map((m) => ({ metodo: m, totale: Math.round((per.get(m) ?? 0) * 100) / 100 })).filter((x) => x.totale > 0)
 }

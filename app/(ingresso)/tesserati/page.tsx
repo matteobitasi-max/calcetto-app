@@ -6,7 +6,7 @@ import { eta, mieiTesserati } from '@/lib/tesserati'
 import { Card } from '@/components/ui'
 import { CertificatoForm } from '@/components/certificato-form'
 import { haFile, statoCertificato, ultimiCertificati } from '@/lib/certificati'
-import { addebitiDi, bachecaDi, costoServizio, euro, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
+import { QUOTE_ONLINE, addebitiDi, bachecaDi, costoServizio, euro, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
 import { paga } from '@/app/pagamenti-tesserati-actions'
 import { SubmitButton } from '@/components/submit-button'
 import { LinkFiglio } from '@/components/link-figlio'
@@ -35,7 +35,7 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
     Promise.all(
       centriIds.map(async (c) => {
         const s = stripeConfigurato() ? await stripeDelCentro(c) : null
-        return [c, s?.pronto ? s.commissioneBps : null] as const
+        return [c, QUOTE_ONLINE && s?.pronto ? s.commissioneBps : null] as const
       }),
     ).then((x) => new Map(x)),
   ])
