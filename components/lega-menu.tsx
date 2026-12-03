@@ -70,12 +70,15 @@ export function LegaMenu({
 }) {
   const t = useT()
   const [open, setOpenStato] = useState(false)
-  // "leghe": il menu di sempre; "figli": solo i gruppi dei miei figli (da "I miei tesserati")
-  const [vista, setVista] = useState<'leghe' | 'figli'>('leghe')
+  // "leghe": il menu di sempre; "figli": solo i gruppi dei miei figli (da "I miei tesserati").
+  // Se sono dentro il gruppo di un figlio il menu si apre già sui gruppi dei figli.
+  const modoFigli = figli.some((f) => f.id === corrente.id)
+  const iniziale = modoFigli ? 'figli' : 'leghe'
+  const [vista, setVista] = useState<'leghe' | 'figli'>(iniziale)
   const setOpen = (v: boolean | ((o: boolean) => boolean)) =>
     setOpenStato((o) => {
       const nuovo = typeof v === 'function' ? v(o) : v
-      if (!nuovo) setVista('leghe')
+      if (!nuovo) setVista(iniziale)
       return nuovo
     })
   const [pending, startTransition] = useTransition()
@@ -84,7 +87,10 @@ export function LegaMenu({
   useEffect(() => {
     if (!open) return
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false)
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) {
+        setOpenStato(false)
+        setVista(iniziale)
+      }
     }
     document.addEventListener('mousedown', close)
     document.addEventListener('keydown', close)
@@ -92,7 +98,7 @@ export function LegaMenu({
       document.removeEventListener('mousedown', close)
       document.removeEventListener('keydown', close)
     }
-  }, [open])
+  }, [open, iniziale])
 
   const voce = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800'
 
@@ -120,7 +126,7 @@ export function LegaMenu({
       {open && vista === 'figli' && (
         <div role="menu" className="absolute left-0 z-30 mt-1 w-72 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
           <button type="button" onClick={() => setVista('leghe')} className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-            ‹ {t('Indietro')}
+            ‹ {modoFigli ? t('Le mie leghe') : t('Indietro')}
           </button>
           <p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">🎽 {t('I miei tesserati')}</p>
           {figli.length === 0 ? (

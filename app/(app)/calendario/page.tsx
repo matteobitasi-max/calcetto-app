@@ -47,8 +47,9 @@ const pad = (n: number) => String(n).padStart(2, '0')
 async function Calendario({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ mese, lega, giorno, importati }, io, mie, t, utente] = await Promise.all([searchParams, requirePlayer(), getMemberships(), getT(), getUtente()])
   // Le leghe di cui faccio parte: di default tutte, o quella scelta dalla tendina. Il super admin che sta
-  // guardando da ospite una lega di cui non fa parte vede solo quella.
-  const membri = io.ospite ? [io] : mie
+  // guardando da ospite una lega di cui non fa parte vede solo quella. Dentro il gruppo di un figlio
+  // ("I miei tesserati") solo i gruppi dei figli; altrimenti solo le mie leghe.
+  const membri = io.ospite ? [io] : mie.filter((m) => !!m.perConto === !!io.perConto)
   if (!membri.length) {
     return (
       <Card className="space-y-2 text-center text-sm text-zinc-500">
@@ -63,7 +64,7 @@ async function Calendario({ searchParams }: { searchParams: Promise<Record<strin
   const scelta = inVista.length === 1 && membri.length > 1 ? inVista[0].lega._id : 'tutte'
   // il segno di ogni lega (logo, nome, "Club"): la squadra del Club e la lega con gli amici si distinguono a colpo d'occhio
   const segno = new Map(
-    membri.map((x) => [x.lega._id, <EtichettaLega key={x.lega._id} nome={x.lega.nome} logo={avatarUrl(x.lega.logo, 32)} club={!!x.lega.club && x.lega.tipo === 'squadra'} />]),
+    membri.map((x) => [x.lega._id, <EtichettaLega key={x.lega._id} nome={x.lega.nome} logo={avatarUrl(x.lega.logo, 32)} club={!!x.isAdmin && !x.ospite && !x.perConto && !!x.lega.club && x.lega.tipo === 'squadra'} />]),
   )
   const organizzo = inVista.filter((x) => x.isAdmin)
   const piuLeghe = inVista.length > 1
@@ -113,7 +114,7 @@ async function Calendario({ searchParams }: { searchParams: Promise<Record<strin
     <div className="space-y-4">
       {membri.length > 1 && (
         <FiltroLega
-          leghe={membri.map((x) => ({ id: x.lega._id, nome: x.lega.nome, logo: avatarUrl(x.lega.logo, 64), organizzatore: !!x.isAdmin, club: !!x.isAdmin && !x.ospite && !!x.lega.club && x.lega.tipo === 'squadra' }))}
+          leghe={membri.map((x) => ({ id: x.lega._id, nome: x.lega.nome, logo: avatarUrl(x.lega.logo, 64), organizzatore: !!x.isAdmin, club: !!x.isAdmin && !x.ospite && !x.perConto && !!x.lega.club && x.lega.tipo === 'squadra' }))}
           scelta={scelta}
           mese={meseCorrente}
         />
