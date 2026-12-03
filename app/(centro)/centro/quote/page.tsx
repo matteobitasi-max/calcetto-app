@@ -163,6 +163,7 @@ async function Quote({ searchParams }: { searchParams: PageProps<'/centro/quote'
               {conto && ' La procedura non è ancora finita.'}
             </p>
             {esitoStripe === 'fatto' && !conto?.pronto && <p className="text-amber-700">Stripe sta ancora controllando i dati: riprova tra qualche minuto.</p>}
+            {esitoStripe === 'errore' && <p className="font-semibold text-red-600">Stripe non ha accettato il collegamento: riprova tra poco. Se si ripete, scrivici dalla pagina Supporto.</p>}
             <form action={collegaStripe}>
               <button type="submit" className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white">
                 {conto ? 'Completa il collegamento a Stripe' : 'Collega Stripe'}

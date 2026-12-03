@@ -56,7 +56,13 @@ async function gruppoDelCentro(centroId: string, gruppo: string) {
 export async function collegaStripe() {
   const centro = await requireCentro()
   const utente = await getUtente()
-  const url = await linkCollegaStripe({ _id: centro._id, nome: centro.ragioneSociale || centro.nome, email: utente?.emails[0] }, await baseUrl())
+  let url: string
+  try {
+    url = await linkCollegaStripe({ _id: centro._id, nome: centro.ragioneSociale || centro.nome, email: utente?.emails[0] }, await baseUrl())
+  } catch (e) {
+    console.error('collega stripe', e instanceof Error ? e.message : e)
+    redirect('/centro/quote?stripe=errore')
+  }
   redirect(url)
 }
 

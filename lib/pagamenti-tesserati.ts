@@ -89,14 +89,15 @@ export async function stripeDelCentro(centro: string) {
 
 // Collega (o riprende) l'account Stripe del centro: restituisce il link della procedura di Stripe.
 // Il centro è il venditore (pagamenti "diretti" sul suo account): Stripe gestisce il rischio e le perdite
-// (losses_collector stripe, "Managed Risk") e addebita a lui le sue commissioni; il centro ha il pannello Express.
+// (losses_collector stripe, "Managed Risk") e addebita a lui le sue commissioni. Con il rischio a Stripe il
+// pannello Express non è ammesso: il centro ha il pannello Stripe completo (entra con le sue credenziali).
 export async function linkCollegaStripe(centro: { _id: string; nome: string; email?: string }, base: string) {
   let s = await stripeDelCentro(centro._id)
   if (!s) {
     const account = await stripe().v2.core.accounts.create({
       display_name: centro.nome,
       ...(centro.email && { contact_email: centro.email }),
-      dashboard: 'express',
+      dashboard: 'full',
       identity: { country: 'it' },
       defaults: {
         currency: 'eur',
@@ -137,10 +138,15 @@ export async function aggiornaStatoStripe(centro: string) {
   return { ...s, pronto }
 }
 
+// Il pannello Stripe del centro: con il pannello completo si entra da dashboard.stripe.com con le proprie
+// credenziali (il link di accesso diretto esiste solo per il pannello Express).
 export async function linkPannelloStripe(centro: string) {
   const s = await stripeDelCentro(centro)
   if (!s) return null
-  return (await stripe().accounts.createLoginLink(s.account)).url
+  return stripe()
+    .accounts.createLoginLink(s.account)
+    .then((l) => l.url)
+    .catch(() => 'https://dashboard.stripe.com/')
 }
 
 // ---------- Quote e addebiti ----------
@@ -413,7 +419,7 @@ async function elabora(evento: Stripe.Event) {
 }
 
 // ---------- Rimborsi e contestazioni ----------
-// Il rimborso di una quota pagata in app lo fa il centro da qui (con Stripe Connect Express non può farlo dal suo
+// Il rimborso di una quota pagata in app lo fa il centro da qui (o dal suo pannello Stripe:
 // pannello): i soldi tornano alla famiglia, la parte del centro e l'eventuale commissione di The Cap si stornano.
 // L'esito arriva dal webhook (charge.refunded), anche per i rimborsi fatti dal pannello Stripe di The Cap.
 // Un pagamento segnato a mano per errore (contanti, POS, bonifico) si annulla e basta.
