@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react'
-import { cambiaQuota, togliQuota, mandaSollecito, nuovaQuota, nuovaRichiesta, preparaSollecito, segnaPagato, sollecitaMancanti, type Sollecito } from '@/app/pagamenti-tesserati-actions'
+import { annullaVoce, rimborsaAddebito, cambiaQuota, togliQuota, mandaSollecito, nuovaQuota, nuovaRichiesta, preparaSollecito, segnaPagato, sollecitaMancanti, type Sollecito } from '@/app/pagamenti-tesserati-actions'
 
 // Gestionale › Quote, la parte interattiva: nuove quote e richieste, l'elenco di chi deve pagare (filtri,
 // segna pagato a mano, sollecita chi manca).
@@ -218,6 +218,8 @@ type Riga = {
   pagatoIl: string | null
   solleciti: number
   sollecitatoIl: string | null
+  metodo?: string | null
+  nota?: string | null
 }
 
 // Numero per WhatsApp: solo cifre, con il prefisso (+39 se manca, per i cellulari italiani).
@@ -405,6 +407,8 @@ export function ElencoAddebiti({ addebiti, gruppi }: { addebiti: Riga[]; gruppi:
                   {a.descrizione}
                   {a.gruppi.filter(Boolean).length > 0 && ` · ${a.gruppi.filter(Boolean).join(', ')}`}
                 </span>
+                {/* rimborsata, annullata o contestata */}
+                {a.nota && <span className="block text-xs font-semibold text-amber-700 dark:text-amber-400">↩️ {a.nota}</span>}
               </span>
               <span className="text-right">
                 <span className="block font-bold tabular-nums">{euro(a.importo)}</span>
@@ -428,6 +432,43 @@ export function ElencoAddebiti({ addebiti, gruppi }: { addebiti: Riga[]; gruppi:
                   className="rounded-lg border border-orange-500 px-2 py-1 text-xs font-semibold text-orange-700 hover:bg-orange-50 dark:text-orange-400 dark:hover:bg-orange-950/30"
                 >
                   📣 Sollecita
+                </button>
+              )}
+              {a.stato === 'pagato' && (
+                <button
+                  type="button"
+                  disabled={inCorso}
+                  onClick={() => {
+                    if (a.metodo === 'stripe') {
+                      const quanto = prompt(
+                        `Rimborsare a ${a.nome} il pagamento in app di ${euro(a.importo)}?\nI soldi tornano sulla sua carta o conto in 5–10 giorni.\n\nLascia vuoto per rimborsare tutto, o scrivi la cifra in euro per un rimborso parziale:`,
+                        '',
+                      )
+                      if (quanto === null) return
+                      avvia(async () => {
+                        const r = await rimborsaAddebito(a.id, quanto)
+                        setEsito(r.error ?? r.ok ?? null)
+                      })
+                    } else if (confirm(`Annullare il pagamento di ${euro(a.importo)} di ${a.nome} (segnato a mano${a.metodo ? `: ${a.metodo}` : ''})? La voce torna da pagare e la ricevuta si annulla.`))
+                      avvia(async () => {
+                        const r = await rimborsaAddebito(a.id)
+                        setEsito(r.error ?? r.ok ?? null)
+                      })
+                  }}
+                  className="rounded-lg border border-stone-300 px-2 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  title={a.metodo === 'stripe' ? 'Rimborsa il pagamento fatto in app' : 'Annulla il pagamento segnato a mano'}
+                >
+                  {a.metodo === 'stripe' ? '↩️ Rimborsa' : '↩️ Annulla'}
+                </button>
+              )}
+              {a.stato === 'da_pagare' && a.nota && (
+                <button
+                  type="button"
+                  disabled={inCorso}
+                  onClick={() => confirm(`${a.descrizione} di ${a.nome} non va più pagata? La voce sparisce dall’elenco.`) && avvia(() => annullaVoce(a.id))}
+                  className="rounded-lg border border-stone-300 px-2 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  Non va più pagata
                 </button>
               )}
               {a.stato !== 'pagato' && (

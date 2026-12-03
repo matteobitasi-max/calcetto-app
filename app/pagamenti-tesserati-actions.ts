@@ -24,6 +24,8 @@ import {
   modificaQuota,
   segnaPagatoAMano,
   sollecita,
+  rimborsa,
+  annullaAddebito,
   type MetodoManuale,
 } from '@/lib/pagamenti-tesserati'
 
@@ -170,6 +172,32 @@ export async function segnaPagato(addebitoId: string, metodo: MetodoManuale) {
   const a = await leggiAddebito(addebitoId)
   if (!a || a.centro !== centro._id) throw new Error('Addebito non trovato')
   await segnaPagatoAMano(a, metodo, utente!.id)
+  aggiorna()
+}
+
+// Rimborso di una voce pagata (in app: i soldi tornano alla famiglia; a mano: il pagamento si annulla).
+// importo in euro, vuoto = tutto.
+export async function rimborsaAddebito(addebitoId: string, importoEuro?: string): Promise<{ error?: string; ok?: string }> {
+  const centro = await requireCentro()
+  const a = await leggiAddebito(addebitoId)
+  if (!a || a.centro !== centro._id) return { error: 'Voce non trovata.' }
+  const centesimi = importoEuro?.trim() ? Math.round(Number(importoEuro.replace(',', '.')) * 100) : undefined
+  if (centesimi !== undefined && !(centesimi > 0)) return { error: 'Scrivi un importo valido.' }
+  try {
+    const esito = await rimborsa(a, centesimi)
+    aggiorna()
+    return { ok: esito === 'annullato' ? 'Pagamento annullato: la voce è di nuovo da pagare.' : esito === 'parziale' ? 'Rimborso parziale fatto.' : 'Rimborso fatto: i soldi tornano alla famiglia in 5–10 giorni.' }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Rimborso non riuscito.' }
+  }
+}
+
+// La voce non va più pagata (dopo un rimborso, un esonero…).
+export async function annullaVoce(addebitoId: string) {
+  const centro = await requireCentro()
+  const a = await leggiAddebito(addebitoId)
+  if (!a || a.centro !== centro._id) throw new Error('Voce non trovata')
+  await annullaAddebito(a)
   aggiorna()
 }
 

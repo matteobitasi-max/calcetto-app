@@ -13,6 +13,7 @@
     "app:online": "CAP_SERVER_URL=https://www.thecapfc.app cap sync"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@capacitor-firebase/messaging": "^8.5.2",
     "@capacitor/android": "^8.5.3",
     "@capacitor/app": "^8.1.2",

@@ -10,7 +10,8 @@ import { utenteDaEmail } from '@/lib/centro-app'
 import { regalaClub, togliClubRegalato } from '@/lib/abbonamenti'
 import { inviaAUtenti } from '@/lib/push'
 import { creaTesserato, eliminaTesserato, eta, mettiInGruppo, registraConsenso, tesserato, tesseratiDelCentro, togliDaGruppo } from '@/lib/tesserati'
-import { MAX_BYTE, TIPI_FILE, salvaCertificato, segnaCertificatoAMano, togliCertificatoAMano, type TipoCertificato } from '@/lib/certificati'
+import { MAX_BYTE, NOME_TIPO, TIPI_FILE, approvaCertificato, certificato, rifiutaCertificato, salvaCertificato, segnaCertificatoAMano, togliCertificatoAMano, type TipoCertificato, type Verifica } from '@/lib/certificati'
+import { leggiCertificato, scadenzaDa, stessoNome } from '@/lib/lettura-certificato'
 import { allineaAddebiti } from '@/lib/pagamenti-tesserati'
 import { accettaInvito, creaInvito, invitoFiglio, leggiInvito, segnaSollecitoInvito } from '@/lib/inviti-tesserati'
 import { baseUrl } from '@/lib/url'
@@ -283,8 +284,15 @@ export async function iscriviTesserati(codice: string, _prev: FormState, fd: For
 
 // ---------- Certificato medico ----------
 
-// Lo carica il genitore (o il tesserato stesso), oppure il centro: foto o PDF, tipo e scadenza.
-export async function caricaCertificato(tesseratoId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+// Lo carica il genitore (o il tesserato stesso), oppure il centro: foto o PDF. Il file si legge in automatico
+// (tipo, rilascio, scadenza, intestatario): tipo e scadenza scritti a mano servono solo se la lettura non riesce.
+// Se tutto torna vale subito ('ok'); se qualcosa non torna vale lo stesso ma il centro lo vede "da controllare".
+// Un file che non è un certificato, o un certificato già scaduto, non si carica.
+export type EsitoCertificato = { error?: string; ok?: boolean; aMano?: boolean; letto?: { tipo: string; scadenza: string; verifica: Verifica | null; note: string | null } } | undefined
+const oggiIt = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 10)
+const it = (g: string) => g.split('-').reverse().join('/')
+
+export async function caricaCertificato(tesseratoId: string, _prev: EsitoCertificato, fd: FormData): Promise<EsitoCertificato> {
   const utente = await getUtente()
   if (!utente) return { error: 'Accesso richiesto.' }
   const t = await tesserato(tesseratoId)
@@ -292,20 +300,86 @@ export async function caricaCertificato(tesseratoId: string, _prev: FormState, f
   const famiglia = t.tutore === utente.id || t.account === utente.id
   const gestore = !famiglia && (await sanity.fetch<number>(`count(*[_type == "centro" && _id == $c && $u in gestori])`, { c: t.centro, u: utente.id })) > 0
   if (!famiglia && !gestore) return { error: 'Non puoi caricare il certificato di questo tesserato.' }
-  const tipo = str(fd, 'tipo') as TipoCertificato
-  if (tipo !== 'agonistico' && tipo !== 'non_agonistico') return { error: 'Scegli il tipo di certificato.' }
-  const scadenza = str(fd, 'scadenza')
-  if (!GIORNO.test(scadenza)) return { error: 'Scrivi la data di scadenza del certificato.' }
   const file = fd.get('file')
   if (!(file instanceof File) || file.size === 0) return { error: 'Scegli la foto o il PDF del certificato.' }
   if (file.size > MAX_BYTE) return { error: 'Il file è troppo grande (massimo 4,5 MB): fai una foto o un PDF più leggero.' }
   if (!TIPI_FILE.includes(file.type)) return { error: 'Carica una foto (JPG, PNG, HEIC) o un PDF.' }
-  await salvaCertificato({ tesserato: t.id, tipo, scadenza, dati: Buffer.from(await file.arrayBuffer()), tipoFile: file.type, caricatoDa: utente.id })
+  // scritti a mano (facoltativi, o richiesti se la lettura non riesce)
+  const tipoMano = str(fd, 'tipo') as TipoCertificato | ''
+  const scadenzaMano = str(fd, 'scadenza')
+  if (tipoMano && tipoMano !== 'agonistico' && tipoMano !== 'non_agonistico') return { error: 'Scegli il tipo di certificato.' }
+  if (scadenzaMano && !GIORNO.test(scadenzaMano)) return { error: 'Scrivi la data di scadenza del certificato.' }
+
+  const dati = Buffer.from(await file.arrayBuffer())
+  const l = await leggiCertificato(dati, file.type)
+  const dubbi: string[] = []
+  let tipo = tipoMano || null
+  let scadenza = scadenzaMano || null
+  if (l) {
+    if (!l.certificato) return { error: `Questo file non sembra un certificato medico sportivo${l.note ? `: ${l.note}` : '.'} Carica la foto o il PDF del certificato.` }
+    const scadenzaLetta = scadenzaDa(l)
+    if (!l.leggibile) dubbi.push('il file si legge male')
+    if (l.intestatario && !stessoNome(l.intestatario, t.nome, t.cognome)) dubbi.push(`intestato a ${l.intestatario}`)
+    if (!l.intestatario) dubbi.push('il nome non si legge')
+    if (l.dataNascita && t.dataNascita && l.dataNascita !== t.dataNascita) dubbi.push(`nato il ${it(l.dataNascita)} (in archivio ${it(t.dataNascita)})`)
+    if (tipoMano && l.tipo && tipoMano !== l.tipo) dubbi.push(`tipo scelto ${NOME_TIPO[tipoMano].toLowerCase()}, sul certificato ${NOME_TIPO[l.tipo].toLowerCase()}`)
+    if (scadenzaMano && scadenzaLetta && scadenzaMano !== scadenzaLetta) dubbi.push(`scadenza scritta ${it(scadenzaMano)}, sul certificato ${it(scadenzaLetta)}`)
+    if (!scadenzaLetta && !scadenzaMano) dubbi.push('la scadenza non si legge')
+    // valgono i dati del certificato; quelli a mano solo dove la lettura non arriva
+    tipo = l.tipo ?? tipo
+    scadenza = scadenzaLetta ?? scadenza
+    if (l.note && dubbi.length) dubbi.push(l.note)
+  }
+  if (!tipo || !scadenza)
+    return { aMano: true, error: l ? 'Non riesco a leggere tipo e scadenza dal file: scrivili qui sotto e ricarica.' : 'Scrivi tipo e scadenza del certificato.' }
+  if (scadenza < oggiIt()) return { aMano: true, error: `Il certificato è scaduto il ${it(scadenza)}: serve quello nuovo.` }
+
+  const verifica: Verifica | null = l ? (dubbi.length ? 'dubbio' : 'ok') : null
+  const note = dubbi.length ? dubbi.join(' · ').slice(0, 500) : null
+  // senza lettura (chiave non impostata o errore) si fa come prima: valgono tipo e scadenza scritti
+  await salvaCertificato({ tesserato: t.id, tipo, scadenza, dati, tipoFile: file.type, caricatoDa: utente.id, verifica, note })
   // il centro lo sa subito (se l'ha caricato la famiglia)
   if (famiglia) {
     const gestori = await sanity.fetch<string[]>(`*[_type == "centro" && _id == $c][0].gestori`, { c: t.centro })
-    if (gestori?.length) await inviaAUtenti(gestori, { title: '🩺 Certificato medico caricato', body: `${t.nome} ${t.cognome}: valido fino al ${scadenza.split('-').reverse().join('/')}`, url: '/centro/tesserati', tag: `certificato-${t.id}` }).catch(() => undefined)
+    const body =
+      verifica === 'dubbio' ? `${t.nome} ${t.cognome}: da controllare (${note})` : `${t.nome} ${t.cognome}: ${verifica === 'ok' ? 'letto e verificato, ' : ''}valido fino al ${it(scadenza)}`
+    if (gestori?.length) await inviaAUtenti(gestori, { title: '🩺 Certificato medico caricato', body, url: '/centro/tesserati', tag: `certificato-${t.id}` }).catch(() => undefined)
   }
+  revalidatePath('/tesserati')
+  revalidatePath('/centro/tesserati')
+  return { ok: true, letto: { tipo: NOME_TIPO[tipo], scadenza: it(scadenza), verifica, note } }
+}
+
+// Il centro controlla un certificato "da controllare": lo approva (correggendo tipo e scadenza) o lo rifiuta
+// (il file si cancella e la famiglia riceve una notifica con il motivo).
+async function certificatoDelCentro(id: string) {
+  const centro = await requireCentro()
+  const c = await certificato(id)
+  if (!c) throw new Error('Certificato non trovato.')
+  await tesseratoDelCentro(centro, c.tesserato)
+  return c
+}
+export async function approvaCertificatoCentro(id: string, tipo: TipoCertificato, scadenza: string): Promise<FormState> {
+  if (tipo !== 'agonistico' && tipo !== 'non_agonistico') return { error: 'Scegli il tipo di certificato.' }
+  if (!GIORNO.test(scadenza)) return { error: 'Scrivi la data di scadenza del certificato.' }
+  const c = await certificatoDelCentro(id)
+  await approvaCertificato(c.id, tipo, scadenza)
+  revalidatePath('/tesserati')
+  revalidatePath('/centro/tesserati')
+  return { ok: true }
+}
+export async function rifiutaCertificatoCentro(id: string, motivo: string): Promise<FormState> {
+  const c = await certificatoDelCentro(id)
+  const t = await tesserato(c.tesserato)
+  await rifiutaCertificato(c.id)
+  const famiglia = [t?.tutore, t?.account].filter((x): x is string => !!x)
+  if (t && famiglia.length)
+    await inviaAUtenti(famiglia, {
+      title: '🩺 Certificato medico da ricaricare',
+      body: `Il certificato di ${t.nome} non è stato accettato${motivo.trim() ? `: ${motivo.trim().slice(0, 200)}` : ''}. Caricane uno valido.`,
+      url: '/tesserati',
+      tag: `certificato-${t.id}`,
+    }).catch(() => undefined)
   revalidatePath('/tesserati')
   revalidatePath('/centro/tesserati')
   return { ok: true }

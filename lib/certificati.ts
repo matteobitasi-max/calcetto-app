@@ -1,7 +1,7 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { sql } from './db/supabase'
-import { salvaFile } from './db/foto'
+import { cancellaFile, salvaFile } from './db/foto'
 
 // Certificati medici dei tesserati. Il file (foto o PDF) sta nell'archivio privato e si apre solo dal server
 // (/api/certificato/<id>) per il centro e per la famiglia; all'allenatore si dice solo se è valido e fino a quando.
@@ -9,7 +9,8 @@ import { salvaFile } from './db/foto'
 export type TipoCertificato = 'non_agonistico' | 'agonistico'
 export const NOME_TIPO: Record<TipoCertificato, string> = { non_agonistico: 'Non agonistico', agonistico: 'Agonistico' }
 export type StatoCertificato = 'valido' | 'in_scadenza' | 'scaduto' | 'mancante'
-export type Certificato = { id: string; tesserato: string; tipo: TipoCertificato; scadenza: string; tipoFile: string; il: string }
+export type Verifica = 'ok' | 'dubbio' | 'approvato'
+export type Certificato = { id: string; tesserato: string; tipo: TipoCertificato; scadenza: string; tipoFile: string; il: string; verifica: Verifica | null; note: string | null }
 
 // Avviso di scadenza: un mese prima.
 export const GIORNI_PREAVVISO = 30
@@ -25,7 +26,7 @@ export function statoCertificato(c: Pick<Certificato, 'scadenza'> | null | undef
   return c.scadenza <= tra ? 'in_scadenza' : 'valido'
 }
 
-type Riga = { id: string; tesserato: string; tipo: TipoCertificato; scadenza: Date | string; tipo_file: string; il: Date }
+type Riga = { id: string; tesserato: string; tipo: TipoCertificato; scadenza: Date | string; tipo_file: string; il: Date; verifica: Verifica | null; verifica_note: string | null }
 const daRiga = (r: Riga): Certificato => ({
   id: r.id,
   tesserato: r.tesserato,
@@ -33,29 +34,49 @@ const daRiga = (r: Riga): Certificato => ({
   scadenza: typeof r.scadenza === 'string' ? r.scadenza.slice(0, 10) : r.scadenza.toISOString().slice(0, 10),
   tipoFile: r.tipo_file,
   il: new Date(r.il).toISOString(),
+  verifica: r.verifica ?? null,
+  note: r.verifica_note ?? null,
 })
 
 // L'ultimo certificato caricato per ogni tesserato.
 export async function ultimiCertificati(tesserati: string[]): Promise<Map<string, Certificato>> {
   if (!tesserati.length) return new Map()
   const righe = await sql()<Riga[]>`
-    select distinct on (tesserato) id, tesserato, tipo, scadenza, tipo_file, il
+    select distinct on (tesserato) id, tesserato, tipo, scadenza, tipo_file, il, verifica, verifica_note
     from certificati where tesserato in ${sql()(tesserati)} order by tesserato, il desc`
   return new Map(righe.map((r) => [r.tesserato, daRiga(r)]))
 }
 
 export async function certificato(id: string) {
-  const [r] = await sql()<(Riga & { file: string })[]>`select id, tesserato, tipo, scadenza, tipo_file, il, file from certificati where id = ${id}`
+  const [r] = await sql()<(Riga & { file: string })[]>`select id, tesserato, tipo, scadenza, tipo_file, il, verifica, verifica_note, file from certificati where id = ${id}`
   return r ? { ...daRiga(r), file: r.file } : null
 }
 
-export async function salvaCertificato(c: { tesserato: string; tipo: TipoCertificato; scadenza: string; dati: Buffer; tipoFile: string; caricatoDa: string }) {
+export async function salvaCertificato(c: {
+  tesserato: string
+  tipo: TipoCertificato
+  scadenza: string
+  dati: Buffer
+  tipoFile: string
+  caricatoDa: string
+  verifica?: Verifica | null
+  note?: string | null
+}) {
   const id = randomUUID()
   const file = `certificato-${id}`
   await salvaFile(file, c.dati, c.tipoFile)
-  await sql()`insert into certificati (id, tesserato, tipo, scadenza, file, tipo_file, caricato_da)
-    values (${id}, ${c.tesserato}, ${c.tipo}, ${c.scadenza}, ${file}, ${c.tipoFile}, ${c.caricatoDa})`
+  await sql()`insert into certificati (id, tesserato, tipo, scadenza, file, tipo_file, caricato_da, verifica, verifica_note)
+    values (${id}, ${c.tesserato}, ${c.tipo}, ${c.scadenza}, ${file}, ${c.tipoFile}, ${c.caricatoDa}, ${c.verifica ?? null}, ${c.note ?? null})`
   return id
+}
+
+// Il centro ha controllato un certificato "da controllare": va bene (con tipo e scadenza giusti) o si toglie.
+export async function approvaCertificato(id: string, tipo: TipoCertificato, scadenza: string) {
+  await sql()`update certificati set verifica = 'approvato', tipo = ${tipo}, scadenza = ${scadenza} where id = ${id}`
+}
+export async function rifiutaCertificato(id: string) {
+  const [r] = await sql()<{ file: string }[]>`delete from certificati where id = ${id} returning file`
+  if (r?.file) await cancellaFile(r.file).catch(() => undefined)
 }
 
 // Certificato consegnato in segreteria (cartaceo): il centro lo spunta a mano con tipo e scadenza, senza file.

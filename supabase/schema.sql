@@ -106,6 +106,10 @@ create table if not exists certificati (
   avvisato date
 );
 create index if not exists certificati_tesserato on certificati (tesserato, il desc);
+-- lettura automatica del file: 'ok' (tutto torna), 'dubbio' (da controllare, motivo in verifica_note),
+-- 'approvato' (controllato dal centro); null = non letto (caricato prima o spuntato a mano)
+alter table certificati add column if not exists verifica text check (verifica in ('ok', 'dubbio', 'approvato'));
+alter table certificati add column if not exists verifica_note text;
 
 -- ---------- Pagamenti dei tesserati (Stripe Connect) ----------
 -- L'account Stripe del centro (i soldi vanno a lui) e la commissione di The Cap in punti base (di base 0).
@@ -169,6 +173,17 @@ create table if not exists pagamenti (
   il timestamptz not null default now()
 );
 create index if not exists pagamenti_addebito on pagamenti (addebito);
+-- il pagamento sul conto Stripe del centro (py_…), per ritrovare le quote dentro ogni versamento in banca
+alter table pagamenti add column if not exists stripe_destinazione text;
+create index if not exists pagamenti_destinazione on pagamenti (stripe_destinazione) where stripe_destinazione is not null;
+-- rimborsi e contestazioni: quanto è stato rimborsato (centesimi), la contestazione con la banca ('aperta', 'vinta', 'persa'),
+-- la nota sulla voce ("Rimborsato il …") e la ricevuta annullata
+alter table pagamenti add column if not exists rimborsato int not null default 0;
+alter table pagamenti add column if not exists contestato text check (contestato in ('aperta', 'vinta', 'persa'));
+alter table addebiti add column if not exists nota text;
+alter table ricevute add column if not exists annullata_il timestamptz;
+-- il costo del servizio pagato in più dalla famiglia (commissioni del pagamento online), in centesimi
+alter table pagamenti add column if not exists supplemento int not null default 0;
 -- Le ricevute (molti centri sono ASD): numero progressivo per centro e anno.
 create table if not exists ricevute (
   id text primary key,

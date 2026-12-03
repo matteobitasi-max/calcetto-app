@@ -36,7 +36,8 @@ export async function GET() {
   for (const t of tesserati) {
     const c = certificati.get(t.id)
     const sc = statoCertificato(c)
-    const certOk = sc === 'valido' || sc === 'in_scadenza'
+    const dubbio = c?.verifica === 'dubbio' && c.tipoFile !== CARTACEO
+    const certOk = (sc === 'valido' || sc === 'in_scadenza') && !dubbio
     const suoi = addebiti.filter((a) => a.tesserato === t.id)
     const scaduti = suoi.filter((a) => a.scaduto)
     const daPagare = suoi.filter((a) => a.stato === 'da_pagare' && !a.scaduto)
@@ -50,10 +51,20 @@ export async function GET() {
       t.email ?? '',
       t.telefono ?? '',
       t.tutore ? 'Genitore collegato' : t.account ? 'Account suo' : 'Non collegato',
-      sc === 'mancante' ? 'Assente' : sc === 'scaduto' ? 'Scaduto' : sc === 'in_scadenza' ? 'In scadenza' : 'Valido',
+      sc === 'mancante' ? 'Assente' : sc === 'scaduto' ? 'Scaduto' : dubbio ? 'Da controllare' : sc === 'in_scadenza' ? 'In scadenza' : 'Valido',
       c ? (c.tipo === 'agonistico' ? 'Agonistico' : 'Non agonistico') : '',
       dataExcel(c?.scadenza),
-      c ? (c.tipoFile === CARTACEO ? 'In segreteria' : 'File caricato') : '',
+      c
+        ? c.tipoFile === CARTACEO
+          ? 'In segreteria'
+          : c.verifica === 'ok'
+            ? 'File, verificato'
+            : c.verifica === 'approvato'
+              ? 'File, controllato'
+              : dubbio
+                ? `File, da controllare${c.note ? `: ${c.note}` : ''}`
+                : 'File caricato'
+        : '',
       pagOk ? 'In regola' : `${scaduti.length} scaduti`,
       scaduti.reduce((x, a) => x + a.importo, 0) / 100,
       daPagare.reduce((x, a) => x + a.importo, 0) / 100,

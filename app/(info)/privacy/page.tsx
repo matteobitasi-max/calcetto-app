@@ -86,7 +86,7 @@ export default async function PrivacyPage() {
           <b>Google Firebase</b> e i servizi di notifica di <b>Apple</b> e <b>Google</b> (notifiche) · <b>Strava</b> (solo se lo
           colleghi, per i km) · <b>YouTube</b> (solo per le interviste video, se l&apos;organizzatore collega una playlist) ·{' '}
           <b>Apple</b> e <b>Google</b> con <b>RevenueCat</b> (abbonamento Pro) · <b>Stripe</b> (solo per le quote dei centri sportivi
-          che lo collegano).
+          che lo collegano) · <b>Anthropic</b> (lettura automatica del certificato medico caricato).
         </li>
         <li>Alcuni di questi fornitori possono trattare i dati fuori dall&apos;UE, con le garanzie previste dal GDPR.</li>
       </ul>
@@ -167,6 +167,9 @@ export default async function PrivacyPage() {
           <b>Certificato medico</b>: è un dato relativo alla salute (art. 9 GDPR), trattato perché necessario per l&apos;attività sportiva e
           con il consenso del genitore o del tesserato. Il file sta nel nostro archivio privato e lo vedono solo il centro e la famiglia;
           l&apos;allenatore vede soltanto se è valido e fino a quando. Prima della scadenza mandiamo un avviso alla famiglia e al centro.
+          Quando il certificato viene caricato, il file è letto in automatico da un servizio di intelligenza artificiale (Claude di
+          Anthropic, nostro fornitore) solo per ricavarne tipo, date e intestatario e confrontarli con la scheda; il file non viene usato per
+          altri scopi né conservato da Anthropic oltre il tempo necessario. Se qualcosa non torna, decide il centro.
         </li>
         <li>
           <b>Chi vede cosa</b>: il centro vede tutti i suoi tesserati; ogni allenatore solo quelli dei suoi gruppi (schede, presenze e se sono
@@ -264,7 +267,7 @@ function InEnglish() {
           alerts) · <b>Google Calendar</b> (only for centres that connect it) · <b>Google Firebase</b> and the
           notification services of <b>Apple</b> and <b>Google</b> (notifications) · <b>Strava</b> (only if you connect it, for km) ·{' '}
           <b>YouTube</b> (only for video interviews, if the organiser links a playlist) · <b>Apple</b> and <b>Google</b> with{' '}
-          <b>RevenueCat</b> (Pro subscription) · <b>Stripe</b> (only for the fees of sports centres that connect it).
+          <b>RevenueCat</b> (Pro subscription) · <b>Stripe</b> (only for the fees of sports centres that connect it) · <b>Anthropic</b> (automatic reading of uploaded medical certificates).
         </li>
         <li>Some of these providers may process data outside the EU, with the safeguards required by the GDPR.</li>
       </ul>
@@ -343,7 +346,10 @@ function InEnglish() {
         <li>
           <b>Medical certificate</b>: it is health data (Art. 9 GDPR), processed because it is required for the sporting activity and with the
           consent of the parent or adult member. The file is kept in our private storage and only the centre and the family can see it; coaches
-          only see whether it is valid and until when. Before it expires we notify the family and the centre.
+          only see whether it is valid and until when. Before it expires we notify the family and the centre. When a certificate is uploaded, the
+          file is read automatically by an AI service (Claude by Anthropic, our provider) only to extract its type, dates and holder and compare
+          them with the member&apos;s profile; it is not used for other purposes nor kept by Anthropic longer than needed. If something does
+          not match, the centre decides.
         </li>
         <li>
           <b>Who sees what</b>: the centre sees all its members; each coach only those in their groups (profiles, attendance and whether fees are

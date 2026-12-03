@@ -15,6 +15,8 @@ import {
   segnaSollecitato,
   spuntaCertificato,
   togliSpuntaCertificato,
+  approvaCertificatoCentro,
+  rifiutaCertificatoCentro,
   type EsitoImportTesserati,
   type RigaTesserato,
 } from '@/app/tesserati-actions'
@@ -36,6 +38,10 @@ type TesseratoLavagna = {
     scadenza?: string
     id?: string
     aMano?: boolean
+    tipo?: 'agonistico' | 'non_agonistico'
+    // lettura automatica: 'ok' letto e verificato, 'dubbio' da controllare (motivo in note), 'approvato' dal centro
+    verifica?: 'ok' | 'dubbio' | 'approvato' | null
+    note?: string | null
   }
   dataNascita?: string | null
   email?: string | null
@@ -45,7 +51,8 @@ type TesseratoLavagna = {
 }
 
 // Pallino di stato: verde certificato valido e nessun pagamento scaduto, arancio se manca una delle due, rosso se mancano entrambe.
-const certificatoOk = (t: TesseratoLavagna) => t.certificato.stato === 'valido' || t.certificato.stato === 'in_scadenza'
+const certificatoOk = (t: TesseratoLavagna) => (t.certificato.stato === 'valido' || t.certificato.stato === 'in_scadenza') && t.certificato.verifica !== 'dubbio'
+const daControllare = (t: TesseratoLavagna) => t.certificato.verifica === 'dubbio' && !!t.certificato.id
 const pagamentiOk = (t: TesseratoLavagna) => !t.pagamenti?.scaduti
 function Pallino({ t }: { t: TesseratoLavagna }) {
   const ok = Number(certificatoOk(t)) + Number(pagamentiOk(t))
@@ -53,7 +60,7 @@ function Pallino({ t }: { t: TesseratoLavagna }) {
     ok === 2
       ? ['bg-green-500', 'Tutto in regola']
       : ok === 1
-        ? ['bg-orange-500', certificatoOk(t) ? 'Pagamento scaduto' : 'Certificato medico assente o scaduto']
+        ? ['bg-orange-500', certificatoOk(t) ? 'Pagamento scaduto' : daControllare(t) ? 'Certificato medico da controllare' : 'Certificato medico assente o scaduto']
         : ['bg-red-600', 'Certificato medico e pagamenti da sistemare']
   return <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${colore}`} title={testo} aria-label={testo} />
 }
@@ -83,9 +90,17 @@ function SpuntaCertificato({ t, conTesto = false }: { t: TesseratoLavagna; conTe
   useEffect(() => {
     if (aperta) finestra.current?.showModal()
   }, [aperta])
-  const ok = t.certificato.stato === 'valido' || t.certificato.stato === 'in_scadenza'
+  const dubbio = daControllare(t)
+  const ok = certificatoOk(t)
   const scade = t.certificato.scadenza?.split('-').reverse().join('/')
-  const testo = ok ? `Certificato al ${scade}` : t.certificato.stato === 'scaduto' ? 'Certificato scaduto' : 'Certificato assente'
+  const testo = dubbio ? 'Da controllare' : ok ? `Certificato al ${scade}` : t.certificato.stato === 'scaduto' ? 'Certificato scaduto' : 'Certificato assente'
+  const decidi = (azione: () => Promise<{ error?: string } | undefined>) =>
+    avvia(async () => {
+      setErrore(null)
+      const r = await azione()
+      if (r?.error) setErrore(r.error)
+      else finestra.current?.close()
+    })
   const salva = (fd: FormData) =>
     avvia(async () => {
       setErrore(null)
@@ -98,11 +113,20 @@ function SpuntaCertificato({ t, conTesto = false }: { t: TesseratoLavagna; conTe
       <button
         type="button"
         onClick={() => setAperta(true)}
-        title={ok ? `Certificato medico valido fino al ${scade}${t.certificato.aMano ? ' (consegnato in segreteria)' : ''}` : 'Spunta se ha consegnato il certificato'}
-        className={`flex shrink-0 items-center gap-1.5 rounded-md text-xs font-semibold hover:opacity-80 ${ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+        title={
+          dubbio
+            ? `Certificato da controllare: ${t.certificato.note ?? ''}`
+            : ok
+              ? `Certificato medico valido fino al ${scade}${t.certificato.aMano ? ' (consegnato in segreteria)' : t.certificato.verifica === 'ok' ? ' (letto e verificato)' : ''}`
+              : 'Spunta se ha consegnato il certificato'
+        }
+        className={`flex shrink-0 items-center gap-1.5 rounded-md text-xs font-semibold hover:opacity-80 ${dubbio ? 'text-amber-600 dark:text-amber-400' : ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
       >
-        <span aria-hidden className={`flex h-4 w-4 items-center justify-center rounded border-2 text-[10px] leading-none ${ok ? 'border-green-600 bg-green-600 text-white' : 'border-red-500'}`}>
-          {ok ? '✓' : ''}
+        <span
+          aria-hidden
+          className={`flex h-4 w-4 items-center justify-center rounded border-2 text-[10px] font-black leading-none ${dubbio ? 'border-amber-500 bg-amber-500 text-white' : ok ? 'border-green-600 bg-green-600 text-white' : 'border-red-500'}`}
+        >
+          {dubbio ? '!' : ok ? '✓' : ''}
         </span>
         <span className={conTesto ? '' : 'hidden sm:inline'}>{testo}</span>
       </button>
@@ -118,13 +142,67 @@ function SpuntaCertificato({ t, conTesto = false }: { t: TesseratoLavagna; conTe
               <h2 className="font-bold">Certificato medico</h2>
               <p className="text-sm text-stone-500">{t.nome}</p>
             </div>
+            {dubbio && t.certificato.id && (
+              <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                <p className="font-semibold">⚠️ Da controllare</p>
+                {t.certificato.note && <p>{t.certificato.note}</p>}
+                <a href={`/api/certificato/${t.certificato.id}`} target="_blank" rel="noopener" className="inline-block font-semibold underline">
+                  📎 Apri il file
+                </a>
+                <p className="text-xs">Se va bene, controlla tipo e scadenza e approva. Se no, rifiutalo: la famiglia riceve una notifica per caricarne un altro.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <select name="tipo-ok" defaultValue={t.certificato.tipo ?? 'non_agonistico'} className={input}>
+                    <option value="non_agonistico">Non agonistico</option>
+                    <option value="agonistico">Agonistico</option>
+                  </select>
+                  <input name="scadenza-ok" type="date" defaultValue={t.certificato.scadenza} className={input} />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={inCorso}
+                    onClick={(e) => {
+                      const f = e.currentTarget.form!
+                      const id = t.certificato.id!
+                      const tipo = (f.elements.namedItem('tipo-ok') as HTMLSelectElement).value as 'agonistico' | 'non_agonistico'
+                      const scadenza = (f.elements.namedItem('scadenza-ok') as HTMLInputElement).value
+                      decidi(() => approvaCertificatoCentro(id, tipo, scadenza))
+                    }}
+                    className="rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+                  >
+                    ✓ Approva
+                  </button>
+                  <button
+                    type="button"
+                    disabled={inCorso}
+                    onClick={() => {
+                      const motivo = prompt('Perché lo rifiuti? (lo legge la famiglia)', t.certificato.note ?? '')
+                      if (motivo === null) return
+                      const id = t.certificato.id!
+                      decidi(() => rifiutaCertificatoCentro(id, motivo))
+                    }}
+                    className="rounded-xl border border-red-300 px-4 py-2 text-sm font-bold text-red-600 disabled:opacity-60 dark:border-red-800"
+                  >
+                    Rifiuta
+                  </button>
+                </div>
+              </div>
+            )}
             {ok && (
               <p className="rounded-xl bg-green-50 p-2.5 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
                 ✓ Valido fino al {scade}
-                {t.certificato.aMano ? ' · consegnato in segreteria' : ' · caricato con il file'}
+                {t.certificato.aMano
+                  ? ' · consegnato in segreteria'
+                  : t.certificato.verifica === 'ok'
+                    ? ' · letto e verificato in automatico'
+                    : t.certificato.verifica === 'approvato'
+                      ? ' · controllato dal centro'
+                      : ' · caricato con il file'}
               </p>
             )}
-            <p className="text-sm text-stone-600 dark:text-zinc-300">{ok ? 'Ne ha consegnato uno nuovo? Aggiorna la scadenza:' : 'Spunta se lo ha consegnato in segreteria:'}</p>
+            <p className="text-sm text-stone-600 dark:text-zinc-300">
+              {ok || dubbio ? 'Ne ha consegnato uno in segreteria? Aggiorna la scadenza:' : 'Spunta se lo ha consegnato in segreteria:'}
+            </p>
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-0.5 text-xs text-stone-500">
                 Tipo

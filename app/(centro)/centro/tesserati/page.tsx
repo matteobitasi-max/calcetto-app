@@ -60,6 +60,9 @@ async function Tesserati() {
       // il file solo se c'è (non per quelli spuntati a mano)
       id: haFile(certificati.get(t.id)) ? certificati.get(t.id)?.id : undefined,
       aMano: certificati.get(t.id)?.tipoFile === CARTACEO,
+      tipo: certificati.get(t.id)?.tipo,
+      verifica: certificati.get(t.id)?.verifica,
+      note: certificati.get(t.id)?.note,
     },
     dataNascita: t.dataNascita,
     email: t.email,

@@ -6,7 +6,7 @@ import { eta, mieiTesserati } from '@/lib/tesserati'
 import { Card } from '@/components/ui'
 import { CertificatoForm } from '@/components/certificato-form'
 import { haFile, statoCertificato, ultimiCertificati } from '@/lib/certificati'
-import { addebitiDi, bachecaDi, euro, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
+import { addebitiDi, bachecaDi, costoServizio, euro, stripeConfigurato, stripeDelCentro } from '@/lib/pagamenti-tesserati'
 import { paga } from '@/app/pagamenti-tesserati-actions'
 import { SubmitButton } from '@/components/submit-button'
 import { LinkFiglio } from '@/components/link-figlio'
@@ -31,7 +31,13 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
     addebitiDi(ids),
     bachecaDi(ids),
     // i centri che hanno attivato i pagamenti dall'app
-    Promise.all(centriIds.map(async (c) => [c, stripeConfigurato() && !!(await stripeDelCentro(c))?.pronto] as const)).then((x) => new Map(x)),
+    // (con la commissione di The Cap, per il costo del servizio): null se non li ha attivati
+    Promise.all(
+      centriIds.map(async (c) => {
+        const s = stripeConfigurato() ? await stripeDelCentro(c) : null
+        return [c, s?.pronto ? s.commissioneBps : null] as const
+      }),
+    ).then((x) => new Map(x)),
   ])
   const nomeCentro = new Map(centri.map((c) => [c._id, c.nome]))
 
@@ -84,6 +90,7 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                                 ? tr('Certificato in scadenza il {data}', { data: scade })
                                 : tr('Certificato valido fino al {data}', { data: scade })}
                           {c && !haFile(c) && <span className="ml-2 font-normal text-zinc-500">({tr('consegnato in segreteria')})</span>}
+                          {haFile(c) && c?.verifica === 'dubbio' && <span className="ml-2 font-normal text-amber-600">({tr('il centro lo sta controllando')})</span>}
                           {haFile(c) && c && (
                             <a href={`/api/certificato/${c.id}`} target="_blank" className="ml-2 font-normal text-zinc-500 underline">
                               {tr('vedi')}
@@ -119,15 +126,20 @@ async function Elenco({ searchParams }: { searchParams: PageProps<'/tesserati'>[
                                 </span>
                               </span>
                               <span className="font-bold tabular-nums">{euro(a.importo)}</span>
-                              {a.stato === 'da_pagare' && online.get(t.centro) && (
-                                <form action={paga.bind(null, a.id)}>
+                              {a.stato === 'da_pagare' && online.get(t.centro) != null && (
+                                <form action={paga.bind(null, a.id)} className="text-right">
                                   <SubmitButton className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">{tr('Paga')}</SubmitButton>
+                                  {costoServizio(a.importo, online.get(t.centro)!) > 0 && (
+                                    <span className="mt-0.5 block text-[10px] text-zinc-500">
+                                      + {euro(costoServizio(a.importo, online.get(t.centro)!))} {tr('costo del servizio')}
+                                    </span>
+                                  )}
                                 </form>
                               )}
                             </li>
                           ))}
                       </ul>
-                      {addebiti.some((a) => a.tesserato === t.id && a.stato === 'da_pagare') && !online.get(t.centro) && (
+                      {addebiti.some((a) => a.tesserato === t.id && a.stato === 'da_pagare') && online.get(t.centro) == null && (
                         <p className="text-xs text-zinc-500">{tr('Si paga al centro (contanti, POS o bonifico): il centro lo segna come pagato.')}</p>
                       )}
                     </div>
